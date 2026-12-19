@@ -709,7 +709,7 @@ function depth(n){let d=0;while(n?.parent){d++;n=nodeBy(n.parent);if(d>100)retur
 function branch(n){while(n.parent&&nodeBy(n.parent)?.parent)n=nodeBy(n.parent);return n;}
 function color(n){const b=branch(n);return theme().colors[Math.max(0,kids(root().id).findIndex(x=>x.id===b.id))%theme().colors.length];}
 const measureCanvas=document.createElement('canvas'), ctx=measureCanvas.getContext('2d');
-function textMetrics(n){const d=depth(n),st=n.style||{},fs=st.size|| (d===0?21:d===1?16:14),font=st.font||'Arial';ctx.font=`${st.italic?'italic ':''}${st.bold||d===0?'bold ':''}${fs}px ${font}`;const lines=[];const details=currentMode()==='system'?componentDescription(n):'';for(const para of ((n.emoji?n.emoji+' ':'')+n.text+(details?'\n'+details:'')).split('\n')){let line='';for(const char of para){if(ctx.measureText(line+char).width>220&&line){const split=line.lastIndexOf(' ');if(split>0){lines.push(line.slice(0,split));line=line.slice(split+1)+char;}else{lines.push(line);line=char;}}else line+=char;}lines.push(line);}const w=Math.max(n.image?190:0,48,...lines.map(l=>ctx.measureText(l).width))+26;let h=lines.length*fs*1.35+14+(n.image?130:0);if(n.task||n.link||n.files?.length||n.comments?.length)h+=22;return {w,h,lines,fs,font};}
+function textMetrics(n){const d=depth(n),st=n.style||{},fs=st.size|| (d===0?21:d===1?16:14),font=st.font||'Arial';ctx.font=`${st.italic?'italic ':''}${rbBold(n)?'bold ':''}${fs}px ${font}`;const lines=[];const details=currentMode()==='system'?componentDescription(n):'';for(const para of ((n.emoji?n.emoji+' ':'')+n.text+(details?'\n'+details:'')).split('\n')){let line='';for(const char of para){if(ctx.measureText(line+char).width>220&&line){const split=line.lastIndexOf(' ');if(split>0){lines.push(line.slice(0,split));line=line.slice(split+1)+char;}else{lines.push(line);line=char;}}else line+=char;}lines.push(line);}const w=Math.max(n.image?190:0,48,...lines.map(l=>ctx.measureText(l).width))+26;let h=lines.length*fs*1.35+14+(n.image?130:0);if(n.task||n.link||n.files?.length||n.comments?.length)h+=22;return {w,h,lines,fs,font};}
 const MODES={mindmap:'Mindmap',flowchart:'Flussdiagramm',hierarchy:'Hierarchie',system:'Technisches Blockschaltbild'};
 let paintMode=null;const currentMode=()=>paintMode||(MODES[map.viewMode]?map.viewMode:'mindmap');
 const diagram=()=>currentMode()!=='mindmap';
@@ -768,9 +768,9 @@ function edgeGeometry(a,b){const am=metrics(a),bm=metrics(b);if(!diagram()){cons
 function crossGeometry(a,b){if(!diagram())return {d:`M ${a.x} ${a.y} Q ${(a.x+b.x)/2} ${Math.min(a.y,b.y)-70} ${b.x} ${b.y}`,x:(a.x+b.x)/2,y:Math.min(a.y,b.y)-36};const am=metrics(a),bm=metrics(b),x=Math.max(a.x+am.w/2,b.x+bm.w/2)+55;return {d:`M ${a.x+am.w/2} ${a.y} H ${x} V ${b.y} H ${b.x+bm.w/2}`,x:x+8,y:(a.y+b.y)/2};}
 function edgePath(a,b){return edgeGeometry(a,b).d;}
 function connectionsMarkup(ns,interactive=false){const ids=new Set(ns.map(n=>n.id)),flow=currentMode()==='flowchart';const defs=`<defs><marker id="flowArrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 Z" fill="${theme().fg}"/></marker></defs>`;const label=(g,text)=>text?`<text x="${g.x}" y="${g.y}" fill="${theme().fg}" font-family="Arial" font-size="12" text-anchor="middle" stroke="${theme().bg}" stroke-width="5" paint-order="stroke" stroke-linejoin="round">${esc(text)}</text>`:'';return defs+ns.filter(n=>n.parent).map(n=>{const g=edgeGeometry(nodeBy(n.parent),n);return `<path class="edge" d="${g.d}" fill="none" stroke="${color(n)}" stroke-width="2" ${flow?'marker-end="url(#flowArrow)"':''}/>${label(g,n.edgeLabel)}`;}).join('')+(map.edges||[]).filter(e=>ids.has(e.from)&&ids.has(e.to)).map(e=>{if(signatureOf(e))return sigWireSVG(e,interactive);const g=crossGeometry(nodeBy(e.from),nodeBy(e.to),e);return `<g><path class="edge cross" ${interactive?`data-edge="${e.id}"`:''} d="${g.d}" stroke="${esc(e.color||'#78b6a6')}" fill="none" stroke-width="2" ${currentMode()==='system'&&e.medium?'':currentMode()==='system'?'marker-end="url(#flowArrow)" stroke-dasharray="6 4"':flow?'marker-end="url(#flowArrow)"':'stroke-dasharray="5 5"'}/>${label(g,wireCaption(e))}</g>`;}).join('');}
-function nodeMarkup(n){const m=metrics(n),d=depth(n),st=n.style||{},{fg}=nodePaint(n);return `<div role="group" tabindex="0" aria-label="Knoten: ${esc(n.text)}" aria-description="${selected.has(n.id)?'Ausgewählt. ':''}Leertaste zum Auswählen, Umschalt und F10 für Aktionen." data-node="${esc(n.id)}" data-kind="${diagram()?nodeType(n):'mindmap'}" class="node${selected.has(n.id)?' selected':''}" style="left:${n.x-m.w/2}px;top:${n.y-m.h/2}px;width:${m.w}px;height:${m.h}px;padding:${m.py}px ${m.px}px;color:${fg};font-family:${esc(m.font)};font-size:${m.fs}px;font-weight:${st.bold||d===0?'700':'400'};font-style:${st.italic?'italic':'normal'};text-decoration:${[st.underline?'underline':'',st.strike?'line-through':''].join(' ')}"><svg class="nodeShape" width="${m.w}" height="${m.h}" viewBox="-1 -1 ${m.w+2} ${m.h+2}" aria-hidden="true">${shapeMarkup(n,0,0,m)}</svg>${n.image?`<img class="media" src="${esc(n.image)}" alt="Bild im Knoten">`:''}<span class="label">${esc(m.lines.join('\n'))}</span>${n.task||n.link||n.files?.length||n.comments?.length?`<span class="meta">${n.task?(n.task.status==='Erledigt'?'✓':n.task.status==='In Bearbeitung'?'◔':'○')+' '+esc(n.task.assignees||n.task.status)+' ':''}${n.link?' ↗':''}${n.files?.length?' 📎 '+n.files.length:''}${n.comments?.length?' 💬 '+n.comments.length:''}</span>`:''}${kids(n.id).length?`<button class="fold" style="${!diagram()&&direction(n)===-1?'left:-24px;right:auto;':''}" data-fold="${esc(n.id)}" title="Ast ${n.collapsed?'ausklappen':'einklappen'}" aria-label="Ast ${n.collapsed?'ausklappen':'einklappen'}">${n.collapsed?'+'+descendants(n.id).size:'−'}</button>`:''}</div>`;}
-function ordinarySVG(n){const m=metrics(n),st=n.style||{},d=depth(n),x=n.x-m.w/2,y=n.y-m.h/2,{fg}=nodePaint(n),textY=y+m.py+(n.image?130:0)+m.fs;return `<g>${shapeMarkup(n,x,y,m)}${n.image?`<image href="${esc(n.image)}" x="${x+m.px}" y="${y+m.py}" width="190" height="120" preserveAspectRatio="xMidYMid meet"/>`:''}<text font-family="${esc(m.font)}" font-size="${m.fs}" font-weight="${st.bold||d===0?'bold':'normal'}" font-style="${st.italic?'italic':'normal'}" text-decoration="${[st.underline?'underline':'',st.strike?'line-through':''].join(' ')}" fill="${fg}">${m.lines.map((l,i)=>`<tspan x="${x+m.px}" y="${textY+i*m.fs*1.35}">${esc(l)}</tspan>`).join('')}</text>${n.task||n.link||n.files?.length||n.comments?.length?`<text x="${x+m.px}" y="${textY+m.lines.length*m.fs*1.35+4}" font-family="Arial" font-size="11" fill="${fg}">${esc(n.task?`${n.task.status}${n.task.assignees?' · '+n.task.assignees:''}`:[n.link?'Link':'',n.files?.length?n.files.length+' Anhänge':'',n.comments?.length?n.comments.length+' Kommentare':''].filter(Boolean).join(' · '))}</text>`:''}</g>`;}
-function exportSVG(){const ns=visible(),b=bounds(),pad=95;for(const e of map.edges||[]){const a=nodeBy(e.from),c=nodeBy(e.to);if(!onBoard()&&ns.includes(a)&&ns.includes(c)){const g=crossGeometry(a,c);b.r=Math.max(b.r,g.x+100);b.t=Math.min(b.t,g.y-40);}}if(onBoard())for(const {a,b:c,e,kind} of boardRoutes(ns)){if(!net7IsCable(e))continue;const g=inKind(kind,()=>e.routing==='avoid'?v5Route(a,c,ns,e)||crossGeometry(a,c,e):crossGeometry(a,c,e));const half=Math.max(0,...net7CableCaption(e).map((t,i)=>net7Measure(t,i?'10.5px Arial':'bold 12px Arial')))/2+8;b.l=Math.min(b.l,g.x-half);b.r=Math.max(b.r,g.x+half);b.t=Math.min(b.t,g.y-16);b.b=Math.max(b.b,g.y+22);}const w=Math.ceil(b.r-b.l+pad*2),h=Math.ceil(b.b-b.t+pad*2);let body=`<rect x="${b.l-pad}" y="${b.t-pad}" width="${w}" height="${h}" fill="${theme().bg}"/>`+connectionsMarkup(ns);body+=ns.map(n=>onBoard()?inKind(cardKind(n),()=>advanced()?advancedCardSVG(n,n.x-metrics(n).w/2,n.y-metrics(n).h/2,metrics(n)):ordinarySVG(n)):ordinarySVG(n)).join('');return {text:`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${b.l-pad} ${b.t-pad} ${w} ${h}">${body}</svg>`,w,h};}
+function nodeMarkup(n){const m=metrics(n),d=depth(n),st=n.style||{},{fg}=nodePaint(n);return `<div role="group" tabindex="0" aria-label="Knoten: ${esc(n.text)}" aria-description="${selected.has(n.id)?'Ausgewählt. ':''}Leertaste zum Auswählen, Umschalt und F10 für Aktionen." data-node="${esc(n.id)}" data-kind="${diagram()?nodeType(n):'mindmap'}" class="node${selected.has(n.id)?' selected':''}" style="left:${n.x-m.w/2}px;top:${n.y-m.h/2}px;width:${m.w}px;height:${m.h}px;padding:${m.py}px ${m.px}px;color:${fg};font-family:${esc(m.font)};font-size:${m.fs}px;font-weight:${rbBold(n)?'700':'400'};font-style:${st.italic?'italic':'normal'};text-decoration:${[st.underline?'underline':'',st.strike?'line-through':''].join(' ')}"><svg class="nodeShape" width="${m.w}" height="${m.h}" viewBox="-1 -1 ${m.w+2} ${m.h+2}" aria-hidden="true">${shapeMarkup(n,0,0,m)}</svg>${n.image?`<img class="media" src="${esc(n.image)}" alt="Bild im Knoten">`:''}<span class="label">${esc(m.lines.join('\n'))}</span>${n.task||n.link||n.files?.length||n.comments?.length?`<span class="meta">${n.task?(n.task.status==='Erledigt'?'✓':n.task.status==='In Bearbeitung'?'◔':'○')+' '+esc(n.task.assignees||n.task.status)+' ':''}${n.link?' ↗':''}${n.files?.length?' 📎 '+n.files.length:''}${n.comments?.length?' 💬 '+n.comments.length:''}</span>`:''}${kids(n.id).length?`<button class="fold" style="${!diagram()&&direction(n)===-1?'left:-24px;right:auto;':''}" data-fold="${esc(n.id)}" title="Ast ${n.collapsed?'ausklappen':'einklappen'}" aria-label="Ast ${n.collapsed?'ausklappen':'einklappen'}">${n.collapsed?'+'+descendants(n.id).size:'−'}</button>`:''}</div>`;}
+function ordinarySVG(n){const m=metrics(n),st=n.style||{},d=depth(n),x=n.x-m.w/2,y=n.y-m.h/2,{fg}=nodePaint(n),textY=y+m.py+(n.image?130:0)+m.fs;return `<g>${shapeMarkup(n,x,y,m)}${n.image?`<image href="${esc(n.image)}" x="${x+m.px}" y="${y+m.py}" width="190" height="120" preserveAspectRatio="xMidYMid meet"/>`:''}<text font-family="${esc(m.font)}" font-size="${m.fs}" font-weight="${rbBold(n)?'bold':'normal'}" font-style="${st.italic?'italic':'normal'}" text-decoration="${[st.underline?'underline':'',st.strike?'line-through':''].join(' ')}" fill="${fg}">${m.lines.map((l,i)=>`<tspan x="${x+m.px}" y="${textY+i*m.fs*1.35}">${esc(l)}</tspan>`).join('')}</text>${n.task||n.link||n.files?.length||n.comments?.length?`<text x="${x+m.px}" y="${textY+m.lines.length*m.fs*1.35+4}" font-family="Arial" font-size="11" fill="${fg}">${esc(n.task?`${n.task.status}${n.task.assignees?' · '+n.task.assignees:''}`:[n.link?'Link':'',n.files?.length?n.files.length+' Anhänge':'',n.comments?.length?n.comments.length+' Kommentare':''].filter(Boolean).join(' · '))}</text>`:''}</g>`;}
+function exportSVG(){const ns=visible(),b=bounds(),pad=95;for(const e of map.edges||[]){const a=nodeBy(e.from),c=nodeBy(e.to);if(!onBoard()&&ns.includes(a)&&ns.includes(c)){const g=crossGeometry(a,c);b.r=Math.max(b.r,g.x+100);b.t=Math.min(b.t,g.y-40);}}if(onBoard())for(const {a,b:c,e,kind} of boardRoutes(ns)){if(!net7IsCable(e))continue;const g=inKind(kind,()=>e.routing==='avoid'?v5Route(a,c,ns,e)||crossGeometry(a,c,e):crossGeometry(a,c,e));const half=Math.max(0,...net7CableCaption(e).map((t,i)=>net7Measure(t,i?'10.5px Arial':'bold 12px Arial')))/2+8;b.l=Math.min(b.l,g.x-half);b.r=Math.max(b.r,g.x+half);b.t=Math.min(b.t,g.y-16);b.b=Math.max(b.b,g.y+22);}const w=Math.ceil(b.r-b.l+pad*2),h=Math.ceil(b.b-b.t+pad*2);let body=`<rect x="${b.l-pad}" y="${b.t-pad}" width="${w}" height="${h}" fill="${theme().bg}"/>`+connectionsMarkup(ns);body+=ns.map(n=>onBoard()?inKind(cardKind(n),()=>ntExport(n)):ntExport(n)).join('');return {text:`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${b.l-pad} ${b.t-pad} ${w} ${h}">${body}</svg>`,w,h};}
 
 function visible(){const result=[];const walk=n=>{result.push(n);if(!n.collapsed)kids(n.id).forEach(walk);};walk(root());return result;}
 function bounds(all=false){if(onBoard()){const ns=all?map.nodes:visible(),b=groupBounds(ns);if(!all)for(const {a,b:c,e,kind} of boardRoutes(ns)){if(e?.routing==='avoid'&&kind!=='er'&&!signatureOf(e)){const g=v5Route(a,c,ns,e);for(const [x,y] of g?.points||[]){b.l=Math.min(b.l,x-15);b.r=Math.max(b.r,x+15);b.t=Math.min(b.t,y-20);b.b=Math.max(b.b,y+15);}}}return b;}const ns=all?map.nodes:visible();return ns.reduce((b,n)=>{const m=metrics(n);return {l:Math.min(b.l,n.x-m.w/2),t:Math.min(b.t,n.y-m.h/2),r:Math.max(b.r,n.x+m.w/2),b:Math.max(b.b,n.y+m.h/2)};},{l:Infinity,t:Infinity,r:-Infinity,b:-Infinity});}
@@ -800,7 +800,7 @@ function modal(title,body,submit,confirm='Übernehmen'){studioPrepareDialog();$(
   if(ok!==false&&handler===$('modalForm').onsubmit&&dialog.open)dialog.close();
  }finally{if(handler===$('modalForm').onsubmit)$('confirmModal').disabled=false;}
  }catch(err){studioDialogError(err.message||'Die Aktion konnte nicht abgeschlossen werden.');}};if(!$('modal').open)$('modal').showModal();$('modal').scrollTop=0;setTimeout(()=>{if($('modal').open&&!$('modal').contains(document.activeElement))$('modal').querySelector('input,select,textarea,button')?.focus();},0);}
-function stylePanel(){const n=chosen();if(!n)return;const s=n.style||{};side(selected.size>1?`${selected.size} Knoten gestalten`:'Farbe / Stil',`<p class="muted">Änderungen gelten für alle ausgewählten Knoten.</p>${presetPanel()}<div class="grid"><label>Schriftgröße<input id="stSize" type="number" min="9" max="60" value="${s.size||metrics(n).fs}"></label><label>Schriftart<select id="stFont">${['Arial','Georgia','Verdana','Courier New','Trebuchet MS'].map(f=>`<option${f===(s.font||'Arial')?' selected':''}>${f}</option>`).join('')}</select></label></div><div class="grid"><label>Textfarbe<input id="stColor" type="color" value="${s.color|| (depth(n)<2?'#ffffff':theme().fg)}"></label><label>Hintergrund<input id="stBg" type="color" value="${s.bg|| (depth(n)===0?'#195ec6':color(n))}"></label></div><label>Form<select id="stShape"><option value="round">Abgerundet</option><option value="square"${s.shape==='square'?' selected':''}>Rechteck</option><option value="pill"${s.shape==='pill'?' selected':''}>Oval</option></select></label>${[['bold','Fett'],['italic','Kursiv'],['underline','Unterstrichen'],['strike','Durchgestrichen']].map(([k,v])=>`<label class="check"><input id="st_${k}" type="checkbox" ${s[k]?'checked':''}>${v}</label>`).join('')}<label class="check"><input id="inheritStyle" type="checkbox">Textstil für neue Knoten übernehmen</label><label class="check"><input id="inheritColor" type="checkbox">Textfarbe für neue Knoten übernehmen</label><label class="check"><input id="inheritBg" type="checkbox">Hintergrund für neue Knoten übernehmen</label><button class="primary wide" id="applyStyle">Anwenden</button><button class="wide" id="resetStyle" style="margin-top:8px">Formatierung zurücksetzen</button>`,'style');bindPresets();$('applyStyle').onclick=()=>{const st={size:Math.max(9,Math.min(60,Number($('stSize').value)||14)),font:$('stFont').value,color:$('stColor').value,bg:$('stBg').value,shape:$('stShape').value};['bold','italic','underline','strike'].forEach(k=>st[k]=$('st_'+k).checked);change('Formatierung geändert',()=>{selected.forEach(id=>nodeBy(id).style={...st});});if($('inheritStyle').checked){for(const k of ['size','font','bold','italic','underline','strike','shape'])defaultStyle[k]=st[k];}if($('inheritColor').checked)defaultStyle.color=st.color;if($('inheritBg').checked)defaultStyle.bg=st.bg;toast('Formatierung angewendet');};$('resetStyle').onclick=()=>{change('Formatierung zurückgesetzt',()=>selected.forEach(id=>nodeBy(id).style={}));stylePanel();};}
+function stylePanel(){const n=chosen();if(!n)return;const s=n.style||{};side(selected.size>1?`${selected.size} Knoten gestalten`:'Farbe / Stil',`<p class="muted">Änderungen gelten für alle ausgewählten Knoten.</p>${presetPanel()}<div class="grid"><label>Schriftgröße<input id="stSize" type="number" min="9" max="60" value="${s.size||metrics(n).fs}"></label><label>Schriftart<select id="stFont">${['Arial','Georgia','Verdana','Courier New','Trebuchet MS'].map(f=>`<option${f===(s.font||'Arial')?' selected':''}>${f}</option>`).join('')}</select></label></div><div class="grid"><label>Textfarbe<input id="stColor" type="color" value="${s.color|| (depth(n)<2?'#ffffff':theme().fg)}"></label><label>Hintergrund<input id="stBg" type="color" value="${s.bg|| (depth(n)===0?'#195ec6':color(n))}"></label></div><label>Form<select id="stShape"><option value="round">Abgerundet</option><option value="square"${s.shape==='square'?' selected':''}>Rechteck</option><option value="pill"${s.shape==='pill'?' selected':''}>Oval</option></select></label>${[['bold','Fett'],['italic','Kursiv'],['underline','Unterstrichen'],['strike','Durchgestrichen']].map(([k,v])=>`<label class="check"><input id="st_${k}" type="checkbox" ${(k==='bold'?rbBold(n):s[k])?'checked':''}>${v}</label>`).join('')}<label class="check"><input id="inheritStyle" type="checkbox">Textstil für neue Knoten übernehmen</label><label class="check"><input id="inheritColor" type="checkbox">Textfarbe für neue Knoten übernehmen</label><label class="check"><input id="inheritBg" type="checkbox">Hintergrund für neue Knoten übernehmen</label><button class="primary wide" id="applyStyle">Anwenden</button><button class="wide" id="resetStyle" style="margin-top:8px">Formatierung zurücksetzen</button>`,'style');bindPresets();$('applyStyle').onclick=()=>{const st={size:Math.max(9,Math.min(60,Number($('stSize').value)||14)),font:$('stFont').value,color:$('stColor').value,bg:$('stBg').value,shape:$('stShape').value};['bold','italic','underline','strike'].forEach(k=>st[k]=$('st_'+k).checked);if(!st.bold)st.normalWeight=true;change('Formatierung geändert',()=>{selected.forEach(id=>nodeBy(id).style={...st});});if($('inheritStyle').checked){for(const k of ['size','font','bold','italic','underline','strike','shape'])defaultStyle[k]=st[k];}if($('inheritColor').checked)defaultStyle.color=st.color;if($('inheritBg').checked)defaultStyle.bg=st.bg;toast('Formatierung angewendet');};$('resetStyle').onclick=()=>{change('Formatierung zurückgesetzt',()=>selected.forEach(id=>nodeBy(id).style={}));stylePanel();};}
 function emojiPanel(){if(!chosen())return;const emojis='💡 🧠 🎯 ✅ ⭐ 🚀 📚 📝 🔍 📌 ❤️ ⚠️ 💬 🗓️ 🛠️ 🌱 🎨 💻 🏠 👥 🔴 🟡 🟢 ❓ 🔗 📎 🏆 ⏳ 🔥 🌍 🎵 📊'.split(' ');side('Emoji',`<div class="row">${emojis.map(e=>`<button class="icon" data-emoji="${e}">${e}</button>`).join('')}</div><label>Eigenes Emoji<input id="customEmoji" value="${esc(chosen().emoji||'')}"></label><button id="applyEmoji">Übernehmen</button> <button id="removeEmoji">Entfernen</button>`);document.querySelectorAll('[data-emoji]').forEach(b=>b.onclick=()=>setEmoji(b.dataset.emoji));$('applyEmoji').onclick=()=>setEmoji($('customEmoji').value.slice(0,16));$('removeEmoji').onclick=()=>setEmoji('');}
 function setEmoji(e){change('Emoji geändert',()=>selected.forEach(id=>nodeBy(id).emoji=e));}
 function details(){const n=chosen();if(!n)return;side('Knotendetails',`<h3>${esc(n.text)}</h3><label>Weblink<input type="url" id="nodeLink" placeholder="https://…" value="${esc(n.link||'')}"></label><div class="row"><button id="saveLink">Link speichern</button>${n.link?`<a href="${esc(n.link)}" target="_blank" rel="noopener noreferrer">Öffnen ↗</a>`:''}</div><h3>Bild</h3>${n.image?`<img src="${esc(n.image)}" style="max-width:100%;max-height:180px" alt="Knotenbild"><div class="row"><button id="largeImage">Vergrößern</button><button id="removeImage">Entfernen</button></div>`:''}<button data-act="image">Bild vom Gerät hinzufügen</button><h3>Dateianhänge</h3><p class="muted">Werden in der Mindmap-Datei mitgespeichert.</p>${(n.files||[]).map((f,i)=>`<div class="card row spread"><span>${esc(f.name)}</span><button data-download-file="${i}">↓</button><button data-remove-file="${i}" aria-label="Anhang entfernen">×</button></div>`).join('')}<button data-act="attach">Dateien anhängen</button><h3>Kommentare</h3>${(n.comments||[]).map((c,i)=>`<div class="card"><b>${esc(c.author||'Ich')}</b> <small>${new Date(c.at).toLocaleString('de-DE')}</small><p>${esc(c.text).replace(/\n/g,'<br>')}</p><button data-remove-comment="${i}">Entfernen</button></div>`).join('')||'<p class="muted">Noch keine Kommentare.</p>'}<label>Name<input id="commentName" value="Ich"></label><label>Kommentar<textarea id="commentText" placeholder="Gedanken zu diesem Thema …"></textarea></label><button class="primary" id="addComment">Kommentar hinzufügen</button>`,'details');$('saveLink').onclick=()=>{const val=$('nodeLink').value.trim();if(val&&!/^https?:\/\//i.test(val)){toast('Bitte einen http://- oder https://-Link eingeben.');return;}change('Link geändert',()=>n.link=val);details();};$('addComment').onclick=()=>{const text=$('commentText').value.trim();if(!text)return;change('Kommentar hinzugefügt',()=>{n.comments??=[];n.comments.push({author:$('commentName').value.trim()||'Ich',text,at:Date.now()});});details();};document.querySelectorAll('[data-remove-comment]').forEach(b=>b.onclick=()=>{change('Kommentar entfernt',()=>n.comments.splice(+b.dataset.removeComment,1));details();});document.querySelectorAll('[data-download-file]').forEach(b=>b.onclick=()=>{const f=n.files[+b.dataset.downloadFile];download(dataBytes(f.data),f.name,f.type);});document.querySelectorAll('[data-remove-file]').forEach(b=>b.onclick=()=>{change('Anhang entfernt',()=>n.files.splice(+b.dataset.removeFile,1));details();});if(n.image){$('removeImage').onclick=()=>{change('Bild entfernt',()=>delete n.image);details();};$('largeImage').onclick=()=>{modal('Bild',`<img src="${esc(n.image)}" alt="Knotenbild" style="max-width:100%">`,()=>{});$('confirmModal').hidden=true;$('cancelModal').textContent='Schließen';};}}
@@ -816,11 +816,11 @@ function library(trash=false){if(homeScreen)displayHome();side(trash?'Papierkorb
  else{if(!homeScreen)dashHome();if(other){map=other;db.current=other.id;}else{map=createMap();db.current=null;}selected.clear();undo=[];redo=[];renderTabs();}
  }persist();library();});}
 function rootFor(m){return m.nodes.find(n=>n.parent===null);}
-function help(){side('Anleitung',`<h2>Arbeiten mit dem Menüband</h2><p>Unter „Einfügen → Aus Diagramm“ wählst du Karten aus deinem Arbeitsbereich. Mit Strg oder ⌘ und C sowie V kopierst du auch direkt zwischen Tabs. Im Zielbaum zuerst die übergeordnete Karte markieren.</p><h3>Ausrichten mit Vorschau</h3><p>„Anordnen → Intelligent ausrichten“ begradigt Reihen und Spalten in der gewählten Toleranz. Wechsle zwischen „Vorher“ und „Nachher“. Türkis markiert verschobene oder skalierte Elemente, Rot neue Überschneidungen. Diese müssen vor der Übernahme gelöst sein. Mit Strg oder ⌘ und Z machst du die Übernahme rückgängig.</p><p>Über „Fixieren“ schützt du Position, Größe oder Teilbaum. Unter „Unterstellung“ speicherst du für eine aufgeklappte Karte die Anordnung ihrer direkten Kinder. „Manuell“ schützt deren aktuelle Positionen vor der Automatik. Nur „Neu aufbauen“ berechnet die Anordnung vollständig neu. Feste Wegpunkte bleiben erhalten.</p><p>„Ansicht → Details nach Zoom“ regelt die Detailstufen von Karten und Aufgaben. Ports und Kabel haben dort eigene Schwellenwerte. Die Exportdarstellung der Aufgaben stellst du getrennt ein.</p>
+function help(){side('Anleitung',`<h2>Arbeiten mit dem Menüband</h2><p>Unter „Start“ formatierst du ausgewählte Karten direkt. Mit „Format übertragen“ übernimmst du den Stil für die nächste angeklickte Karte. Esc bricht ab. „Entwurf“ ändert das Design. Mit dem Pfeil rechts oder Strg + F1 klappst du das Menüband ein und aus. Bei wenig Platz öffnet ein Klick auf den Gruppennamen die Befehle.</p><h3>Tabellen</h3><p>Wähle eine Karte und dann „Einfügen → Tabelle“. Du kannst bis zu 50 Zeilen und 12 Spalten mit jeweils 512 Zeichen einfügen. Kopiere in Excel einen Bereich und füge ihn in die erste Zielzelle ein. Die App übernimmt die Zellwerte als Text. Ein Doppelklick auf eine Zelle öffnet sie zum Bearbeiten. Im PowerPoint-Export ist die Tabelle ein separates, bearbeitbares Objekt.</p><p>Unter „Einfügen → Aus Diagramm“ wählst du Karten aus deinem Arbeitsbereich. Mit Strg oder ⌘ und C sowie V kopierst du auch direkt zwischen Tabs. Im Zielbaum zuerst die übergeordnete Karte markieren.</p><h3>Ausrichten mit Vorschau</h3><p>„Anordnen → Intelligent ausrichten“ begradigt Reihen und Spalten in der gewählten Toleranz. Wechsle zwischen „Vorher“ und „Nachher“. Türkis markiert verschobene oder skalierte Elemente, Rot neue Überschneidungen. Diese müssen vor der Übernahme gelöst sein. Mit Strg oder ⌘ und Z machst du die Übernahme rückgängig.</p><p>Über „Fixieren“ schützt du Position, Größe oder Teilbaum. Unter „Unterstellung“ speicherst du für eine aufgeklappte Karte die Anordnung ihrer direkten Kinder. „Manuell“ schützt deren aktuelle Positionen vor der Automatik. Nur „Neu aufbauen“ berechnet die Anordnung vollständig neu. Feste Wegpunkte bleiben erhalten.</p><p>„Ansicht → Details nach Zoom“ regelt die Detailstufen von Karten und Aufgaben. Ports und Kabel haben dort eigene Schwellenwerte. Die Exportdarstellung der Aufgaben stellst du getrennt ein.</p>
 <h1>Mit Diagrammen arbeiten</h1><h3>Tabs & Teamordner</h3><p>Über „Übersicht“ und über „＋“ neben den Tabs findest du dieselben Vorlagen. Wähle eine Vorlage, gib den Namen ein und bestätige mit „Diagramm erstellen“. × schließt den Tab. Unter „Meine Diagramme“ kannst du ihn wieder öffnen. Doppelklick auf den Tab ändert seinen Titel. Im Menü lassen sich alle geöffneten Tabs in einer .mindtabs-Datei sichern. Im Teamordner veröffentlicht „Abgleichen & Stand teilen“ deine Änderungen und übernimmt die der anderen.</p><h3>Freies Canvas</h3><p>Wähle „Freies Canvas“ bei der Erstellung oder „Als Canvas kopieren …“ in der Ansicht eines geöffneten Diagramms. Die Kopie erhält einen eigenen Tab. Im neuen Canvas lassen sich mehrere Schablonengruppen gleichzeitig aufklappen. Eine Form auf die Arbeitsfläche ziehen oder antippen. Zwei Knoten über „Verbinden“ verknüpfen. Ebenen und Diagrammimport stehen unter „Schablonen &amp; Ebenen“. Alt beim Ziehen verhindert eine Unterordnung.</p><h3>Taktische Darstellung</h3><p>Wähle „MilSymGen-Bibliotheken“ und dann „Ins Diagramm“. Ein Doppelklick auf das Zeichen öffnet den Generator. Ändere das Textfeld im Zeichen und bestätige mit „Änderungen im Diagramm übernehmen“. Freihandsymbole findest du unter „Diagramm-Symbole“.</p><h3>Aufgaben</h3><p>Wähle ein Element, öffne „Details“ und klicke auf „＋ Aufgabe“. Unter „Aufgaben“ kannst du Kategorien verwalten, filtern, mehrere Treffer zuweisen oder die Treffer als CSV speichern. „Anzeige und Export“ steuert Fortschritt, Beschreibungen und die Aufgabenübersicht in PowerPoint.</p><h3>IT-Signaturen</h3><p>In der Werkzeugleiste eine Signatur nach Bezeichnung oder Gruppe suchen. Für Stellen, Trupps und Geräte den übergeordneten Knoten wählen. Für Verbindungen zwei Endpunkte auswählen. Ein Klick auf das Zeichen an der Linie öffnet die Verbindung.</p><h3>Technisches Blockschaltbild</h3><p>VM auswählen und „＋ Dienst“ drücken, um einen einzelnen Dienst mit oder ohne Aufgabenstatus darzustellen. Vorhandene einzeilige Einträge im Feld Dienste stehen als Vorschläge bereit. Den Status einer Dienstkarte über „Aufgabe“ ändern. Die Aufgabenübersicht lässt sich nach Status filtern. Doppelklick auf einen Dienst öffnet seine Konfiguration mit Soll- und Istwerten, Einrichtung und Funktionsprüfung. Die Word-Gliederung enthält die vollständigen Angaben. Doppelklick auf eine Komponente öffnet ihre technischen Angaben. Host und verwaltende Baugruppe können verschieden sein. Switches können als Mitglieder eines Switch-Stacks untergeordnet werden. „＋ Schnittstellen“ legt einzeln verschiebbare Anschlüsse an. Zum Verkabeln einen Port oder ein Gerät wählen, „Verbinden“ drücken und das Ziel antippen. Im Dialog die Ports und das Kabelmedium wählen. Physische Leitungen sind farbig und mit dem Medium beschriftet. Baumlinien zeigen die Zugehörigkeit zu einer Baugruppe. Gestrichelte Pfeile zeigen Schnittstellen. Quelle wählen, „Verbinden“ drücken und das Ziel anklicken. Danach die Verbindung beschriften. Auf kleinen Bildschirmen findest du „Verbinden“ unter „Mehr“. Ein Klick auf die Linie öffnet ihre Eigenschaften.</p><h3>Weitere Darstellungen</h3><p><b>ER-Modell:</b> Entitäten mit Attributen, Datentypen, PK/FK und Beziehungen in Krähenfußnotation. Doppelklick öffnet den Attributeditor. Beziehungen per Schaltfläche anlegen, per Klick auf die Linie bearbeiten; auch über die Beziehungsliste erreichbar.</p><p><b>Organigramm:</b> Namen, Stellen und Bereiche bearbeiten; im Editor die übergeordnete Stelle wählen. „Anordnen“ bietet vertikale und horizontale Anordnung, Teilbäume, Rasterfang, Ausrichten und gleichmäßiges Verteilen. Ziehe eine Stelle auf ihre neue Führungskraft, um den gesamten Bereich dort einzuordnen. Eine neue Stelle verschiebt keine vorhandene Karte.</p><p>Mehrfachauswahl per Strg/⌘ oder Umschalt + Klick, am Touchscreen über „Mehr“ und „Mehrere auswählen“ und einen Rahmen. Pfeiltasten bewegen um 1 px, mit Umschalt um 20 px. Alt beim Ziehen umgeht den Rasterfang. Im Menü „Mehr“ kannst du Werkzeuge nach ihrem Namen suchen.</p><p>Über die Ansicht oben kannst du zum Beispiel zwischen Mindmap, Ablaufdiagramm und Hierarchiediagramm umschalten. Jede Ansicht merkt sich ihre eigene Anordnung. Neue Knoten werden ergänzt, ohne vorhandene Knoten zu verschieben. Nur „Automatisch ausrichten“ ordnet die aktive Ansicht vollständig neu an.</p><p>In der Mindmap legen „＋ Unterast links“ und „＋ Unterast rechts“ Unteräste links oder rechts an. Im Kontextmenü kannst du vorhandene Äste spiegeln. Im Ablaufdiagramm wählst du dort Prozess, Entscheidung, Start/Ende oder Ein-/Ausgabe und beschriftest Verbindungen, etwa mit Ja oder Nein. Zusätzliche Verbindungen erlauben Rücksprünge und Zusammenführungen. Die Hierarchie zeigt die Eltern-Kind-Struktur von oben nach unten.</p><h3>Schnell starten</h3><p>Knoten auswählen und <b>Tab</b> drücken. Doppelklick oder ✎ ändert den Text. Ziehe einen Zweig auf die markierte Zielkarte, um ihn samt Unterästen dort einzuordnen. Auf freier Fläche verschiebst du die Auswahl. Im ER-Modell öffnet das Ablegen einer Entität auf einer anderen den Beziehungseditor. Am Handy: antippen und die Werkzeugleiste nutzen.</p>${[['F6 / Umschalt + F6','Bereich wechseln'],['Leertaste','Fokussiertes Element auswählen'],['Umschalt + F10','Kontextmenü öffnen'],['Tab / Einfg','Unterast zur Auswahl anlegen'],['Enter','Geschwisterast anlegen'],['F2 / Doppelklick','Text bearbeiten'],['Entf / Rücktaste','Ausgewählte Äste löschen'],['Strg/⌘ + Z / Y','Rückgängig / Wiederholen'],['Strg/⌘ + A','Alle Knoten auswählen'],['Strg/⌘ + Klick','Mehrfachauswahl'],['Strg/⌘ + Ziehen','Auswahlrahmen'],['Strg/⌘ + C / X / V','Äste kopieren / ausschneiden / einfügen'],['Esc','Auswahl / Menüs schließen'],['+ / −','Vergrößern / Verkleinern']].map(([k,v])=>`<div class="helpkey"><b>${k}</b><span>${v}</span></div>`).join('')}<h3>Bewegen und zoomen</h3><p>Freie Fläche ziehen, mit Mausrad zoomen oder zwei Finger verwenden. „Ansicht anpassen“ zeigt die ganze Karte. Zum automatischen Ausrichten ☷ wählen. Verbindungen zwischen beliebigen Knoten: Rechtsklick → Verbindung, dann Ziel auswählen. Klick auf eine gestrichelte Verbindung bearbeitet oder entfernt sie.</p><h3>Sicher speichern</h3><p>Änderungen werden im Browser gespeichert, soweit der Browser dies erlaubt. Ein gelöschter Browsercache entfernt diese Kopien. „Speichern (.mindmap)“ enthält alle Knoten, Kommentare, Aufgaben, Bilder, Anhänge und den Verlauf. Diese Datei lässt sich jederzeit öffnen. Die HTML-App selbst wird durch Browseränderungen nicht überschrieben.</p><h3>Import & Export</h3><p>Import: eigenes .mindmap-Format, JSON-Baum (<code>text</code>, <code>children</code>), Markdown-Gliederung und OPML. Bild-, PDF- und PowerPoint-Export verwenden die aktuell gewählte Darstellung mit allen sichtbaren Knoten. Word exportiert die vollständige Gliederung inklusive Aufgaben und Kommentaren. PowerPoint enthält einzeln bearbeitbare Formen, Texte und angeschlossene Verbinder. Beim Export aller Tabs entsteht eine Folie je geöffnetem Diagramm. Die Office-Dateien sind echte DOCX/PPTX-Dateien.</p><h3>Weitergeben</h3><p>Exportiere eine HTML-Kopie mit eingebetteter Karte oder eine .mindmap-Datei, optional AES-GCM-passwortverschlüsselt. Die HTML-Lesekopie ist eine Bedienbeschränkung, kein Kopierschutz. Es entsteht kein öffentlicher Online-Link.</p><h3>Datenaustausch</h3><p>Über den Teamordner vergleichst du gespeicherte Stände. Mit „KI-Textaustausch“ kannst du eine Anfrage kopieren und die JSON-Antwort eines Assistenten importieren.</p>`,'help');}
-function outline(n=root(),level=0){return '  '.repeat(level)+'- '+(n.emoji?n.emoji+' ':'')+n.text.replace(/\n/g,' ')+'\n'+(erMode()?entityFields(n).map(a=>'  '.repeat(level+1)+'- '+[a.key,a.name,a.type].filter(Boolean).join(' ')+'\n').join(''):currentMode()==='org'?[n.org?.role,n.org?.department].filter(Boolean).map(t=>'  '.repeat(level+1)+'- '+t+'\n').join(''):'')+kids(n.id).map(c=>outline(c,level+1)).join('');}
+function outline(n=root(),level=0){return '  '.repeat(level)+'- '+(n.emoji?n.emoji+' ':'')+n.text.replace(/\n/g,' ')+'\n'+(erMode()?entityFields(n).map(a=>'  '.repeat(level+1)+'- '+[a.key,a.name,a.type].filter(Boolean).join(' ')+'\n').join(''):currentMode()==='org'?[n.org?.role,n.org?.department].filter(Boolean).map(t=>'  '.repeat(level+1)+'- '+t+'\n').join(''):'')+(n.nodeTable?n.nodeTable.rows.map(row=>'  '.repeat(level+1)+'- '+row.map(v=>v.replace(/\n/g,' ')).join(' | ')+'\n').join(''):'')+kids(n.id).map(c=>outline(c,level+1)).join('');}
 function assistant(){side('KI-Textaustausch',`<div class="notice">Die App enthält kein KI-Modell. Erzeuge hier einen Prompt, verwende ihn bei einem Assistenten deiner Wahl und importiere die JSON-Antwort. Es werden keine Daten automatisch versendet.</div><label>Aktion<select id="aiMode"><option>Mindmap zu einem Thema erstellen</option><option>Unterthemen ergänzen</option><option>Lernfragen vorschlagen</option><option>Texte umformulieren</option><option>Übersetzen</option><option>Aufgaben herausarbeiten</option><option>Zusammenfassen</option></select></label><label>Thema / zusätzliche Anweisung<textarea id="aiTopic">${esc(chosen()?.text||root().text)}</textarea></label><button id="makePrompt">Prompt erzeugen</button><label>Prompt zum Kopieren<textarea id="aiPrompt" rows="7" readonly></textarea></label><button id="copyPrompt">Prompt kopieren</button><h3>Antwort importieren</h3><label>JSON-Baum<textarea id="aiResult" placeholder='{"text":"Thema","children":[{"text":"Unterthema"}]}' rows="6"></textarea></label><button id="applyAI" class="primary">Als Unterast einfügen</button>`);$('makePrompt').onclick=()=>{$('aiPrompt').value=`${$('aiMode').value}: ${$('aiTopic').value}\nAntworte ausschließlich mit einem JSON-Baum ohne Codeblock. Schema: {"text":"Thema","children":[{"text":"Unterthema","children":[]}]}. Optional pro Knoten: "task":{"status":"Offen","assignees":"","start":"","end":""}. Maximal 100 Knoten. Keine erfundenen Quellen.\nVorhandene Gliederung:\n${outline()}`;};$('copyPrompt').onclick=async()=>{try{await navigator.clipboard.writeText($('aiPrompt').value);toast('Prompt kopiert');}catch{$('aiPrompt').select();toast('Text ist markiert – mit Kopieren übernehmen.');}};$('applyAI').onclick=()=>{try{const raw=$('aiResult').value.replace(/^```(?:json)?\s*|\s*```$/g,'');insertTree(JSON.parse(raw));toast('Antwort eingefügt');}catch(e){toast('Ungültige Antwort: '+e.message);}};}
-function validate(raw,keepHistory=true){if(!raw||!Array.isArray(raw.nodes)||!raw.nodes.length||raw.nodes.length>3000)throw Error('Die Datei benötigt 1 bis 3000 Knoten.');const ids=new Set();let roots=0;const clean=clone({...raw,history:[]});clean.id=uid();clean.viewMode=MODES[raw.viewMode]?raw.viewMode:'mindmap';clean.theme=THEMES[raw.theme]?raw.theme:'Klassisch';clean.edges=Array.isArray(raw.edges)?raw.edges:[];clean.history=[];clean.deleted=false;clean.readonly=false;for(const n of clean.nodes){if(typeof n.id!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(n.id)||ids.has(n.id))throw Error('Knoten-IDs fehlen oder sind doppelt.');ids.add(n.id);if(n.parent===null)roots++;if(typeof n.text!=='string'||n.text.length>20000)throw Error('Ungültiger Knotentext.');if(!Number.isFinite(n.x)||!Number.isFinite(n.y)||Math.abs(n.x)>1e7||Math.abs(n.y)>1e7){n.x=0;n.y=0;}n.side=n.side===-1?-1:n.side===1?1:undefined;n.diagramType=['process','decision','terminator','input'].includes(n.diagramType)?n.diagramType:undefined;n.edgeLabel=String(n.edgeLabel||'').slice(0,120);const positions={};for(const mode of Object.keys(MODES)){const p=n.positions?.[mode];if(Number.isFinite(p?.x)&&Number.isFinite(p?.y)&&Math.abs(p.x)<=1e7&&Math.abs(p.y)<=1e7)positions[mode]={x:p.x,y:p.y};}n.positions=positions;n.style=n.style&&typeof n.style==='object'?n.style:{};const s=n.style;n.style={...(Number.isFinite(+s.size)&&+s.size>0?{size:Math.max(9,Math.min(60,+s.size))}:{}),...(['Arial','Georgia','Verdana','Courier New','Trebuchet MS'].includes(s.font)?{font:s.font}:{}),bold:!!s.bold,italic:!!s.italic,underline:!!s.underline,strike:!!s.strike,shape:['round','square','pill'].includes(s.shape)?s.shape:'round'};for(const k of ['bg','color'])if(/^#[0-9a-f]{6}$/i.test(s[k]||''))n.style[k]=s[k];if(n.image&&!/^data:image\/(png|jpeg|webp|gif);base64,/i.test(n.image))delete n.image;if(n.link&&!/^https?:\/\//i.test(n.link))delete n.link;n.comments=Array.isArray(n.comments)?n.comments.filter(c=>c&&typeof c.text==='string'&&Number.isFinite(c.at)).map(c=>({text:c.text,author:String(c.author||'Ich'),at:c.at})):[];n.files=Array.isArray(n.files)?n.files.filter(f=>f&&typeof f.name==='string'&&/^data:[^,]*;base64,[A-Za-z0-9+/=\s]*$/.test(f.data||'')).map(f=>({name:f.name,type:String(f.type||'application/octet-stream'),data:f.data})):[];if(n.task){if(typeof n.task!=='object')delete n.task;else n.task={status:['Offen','In Bearbeitung','Erledigt'].includes(n.task.status)?n.task.status:'Offen',assignees:String(n.task.assignees||''),start:/^\d{4}-\d{2}-\d{2}$/.test(n.task.start||'')?n.task.start:'',end:/^\d{4}-\d{2}-\d{2}$/.test(n.task.end||'')?n.task.end:''};}}
+function validate(raw,keepHistory=true){if(!raw||!Array.isArray(raw.nodes)||!raw.nodes.length||raw.nodes.length>3000)throw Error('Die Datei benötigt 1 bis 3000 Knoten.');const ids=new Set();let roots=0;const clean=clone({...raw,history:[]});clean.id=uid();clean.viewMode=MODES[raw.viewMode]?raw.viewMode:'mindmap';clean.theme=THEMES[raw.theme]?raw.theme:'Klassisch';clean.edges=Array.isArray(raw.edges)?raw.edges:[];clean.history=[];clean.deleted=false;clean.readonly=false;for(const n of clean.nodes){if(typeof n.id!=='string'||!/^[a-zA-Z0-9_-]{1,100}$/.test(n.id)||ids.has(n.id))throw Error('Knoten-IDs fehlen oder sind doppelt.');ids.add(n.id);if(n.parent===null)roots++;if(typeof n.text!=='string'||n.text.length>20000)throw Error('Ungültiger Knotentext.');if(!Number.isFinite(n.x)||!Number.isFinite(n.y)||Math.abs(n.x)>1e7||Math.abs(n.y)>1e7){n.x=0;n.y=0;}n.side=n.side===-1?-1:n.side===1?1:undefined;n.diagramType=['process','decision','terminator','input'].includes(n.diagramType)?n.diagramType:undefined;n.edgeLabel=String(n.edgeLabel||'').slice(0,120);const positions={};for(const mode of Object.keys(MODES)){const p=n.positions?.[mode];if(Number.isFinite(p?.x)&&Number.isFinite(p?.y)&&Math.abs(p.x)<=1e7&&Math.abs(p.y)<=1e7)positions[mode]={x:p.x,y:p.y};}n.positions=positions;n.style=n.style&&typeof n.style==='object'?n.style:{};const s=n.style;n.style={...(Number.isFinite(+s.size)&&+s.size>0?{size:Math.max(9,Math.min(60,+s.size))}:{}),...(['Arial','Georgia','Verdana','Courier New','Trebuchet MS'].includes(s.font)?{font:s.font}:{}),bold:!!s.bold,...(s.normalWeight===true?{normalWeight:true}:{}),italic:!!s.italic,underline:!!s.underline,strike:!!s.strike,shape:['round','square','pill'].includes(s.shape)?s.shape:'round'};for(const k of ['bg','color'])if(/^#[0-9a-f]{6}$/i.test(s[k]||''))n.style[k]=s[k];if(n.image&&!/^data:image\/(png|jpeg|webp|gif);base64,/i.test(n.image))delete n.image;if(n.link&&!/^https?:\/\//i.test(n.link))delete n.link;n.comments=Array.isArray(n.comments)?n.comments.filter(c=>c&&typeof c.text==='string'&&Number.isFinite(c.at)).map(c=>({text:c.text,author:String(c.author||'Ich'),at:c.at})):[];n.files=Array.isArray(n.files)?n.files.filter(f=>f&&typeof f.name==='string'&&/^data:[^,]*;base64,[A-Za-z0-9+/=\s]*$/.test(f.data||'')).map(f=>({name:f.name,type:String(f.type||'application/octet-stream'),data:f.data})):[];if(n.task){if(typeof n.task!=='object')delete n.task;else n.task={status:['Offen','In Bearbeitung','Erledigt'].includes(n.task.status)?n.task.status:'Offen',assignees:String(n.task.assignees||''),start:/^\d{4}-\d{2}-\d{2}$/.test(n.task.start||'')?n.task.start:'',end:/^\d{4}-\d{2}-\d{2}$/.test(n.task.end||'')?n.task.end:''};}}
 if(roots!==1)throw Error('Genau ein zentraler Knoten ist erforderlich.');const by=new Map(clean.nodes.map(n=>[n.id,n]));for(const n of clean.nodes){if(n.parent!==null&&!ids.has(n.parent))throw Error('Ein Elternknoten fehlt.');let p=n,seen=new Set();while(p){if(seen.has(p.id))throw Error('Die Datei enthält einen Kreis in der Baumstruktur.');seen.add(p.id);p=p.parent===null?null:by.get(p.parent);}}clean.edges=clean.edges.filter(e=>ids.has(e.from)&&ids.has(e.to)&&e.from!==e.to).map(e=>({id:uid(),from:e.from,to:e.to,label:String(e.label||''),color:/^#[0-9a-f]{6}$/i.test(e.color||'')?e.color:'#78b6a6'}));clean.title=rootFor(clean).text;clean.updated=Date.now();if(keepHistory&&Array.isArray(raw.history)){clean.history=raw.history.slice(-25).flatMap(h=>{try{if(!Number.isFinite(h.at)||typeof h.label!=='string')return [];const state=validate(h.state,false);delete state.history;return [{at:h.at,label:h.label,state}];}catch{return [];}});}return clean;}
 function treeNodes(tree){const nodes=[];const walk=(obj,parent=null,level=0)=>{if(level>40||nodes.length>=2000)throw Error('Zu viele oder zu tief verschachtelte Knoten.');if(typeof obj==='string')obj={text:obj};if(!obj||typeof obj.text!=='string')throw Error('Jeder Knoten braucht ein Textfeld.');const n={id:uid(),parent,text:obj.text.slice(0,20000),x:0,y:0,style:{}};if(obj.task)n.task={status:'Offen',assignees:'',start:'',end:'',...obj.task};nodes.push(n);if(obj.children!==undefined&&!Array.isArray(obj.children))throw Error('children muss eine Liste sein.');(obj.children||[]).forEach(c=>walk(c,n.id,level+1));};walk(tree);return nodes;}
 function insertTree(tree){const nodes=treeNodes(tree),p=chosen()||root();change('Gliederung eingefügt',()=>{nodes[0].parent=p.id;map.nodes.push(...nodes);p.collapsed=false;placeNewGroup(nodes[0],childDirection(p));stashPositions();});fit();}
@@ -844,7 +844,7 @@ const crcTable=Array.from({length:256},(_,n)=>{for(let i=0;i<8;i++)n=n&1?0xedb88
 function crc32(bytes){let c=0xffffffff;for(const b of bytes)c=crcTable[(c^b)&255]^(c>>>8);return(c^0xffffffff)>>>0;}
 function zip(files){const chunks=[],directory=[];let offset=0;for(const [name,value]of Object.entries(files)){const data=typeof value==='string'?encoder.encode(value):value,n=encoder.encode(name),crc=crc32(data),header=new Uint8Array(30+n.length),v=new DataView(header.buffer);v.setUint32(0,0x04034b50,true);v.setUint16(4,20,true);v.setUint16(6,0x0800,true);v.setUint32(14,crc,true);v.setUint32(18,data.length,true);v.setUint32(22,data.length,true);v.setUint16(26,n.length,true);header.set(n,30);const cen=new Uint8Array(46+n.length),c=new DataView(cen.buffer);c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);c.setUint16(6,20,true);c.setUint16(8,0x0800,true);c.setUint32(16,crc,true);c.setUint32(20,data.length,true);c.setUint32(24,data.length,true);c.setUint16(28,n.length,true);c.setUint32(42,offset,true);cen.set(n,46);chunks.push(header,data);directory.push(cen);offset+=header.length+data.length;}const dir=concatBytes(directory),end=new Uint8Array(22),v=new DataView(end.buffer);v.setUint32(0,0x06054b50,true);v.setUint16(8,directory.length,true);v.setUint16(10,directory.length,true);v.setUint32(12,dir.length,true);v.setUint32(16,offset,true);return concatBytes([...chunks,dir,end]);}
 const XML='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', relNS='http://schemas.openxmlformats.org/package/2006/relationships', officeRel='http://schemas.openxmlformats.org/officeDocument/2006/relationships/';
-function docx(){const paragraphs=[];const para=(text,level=0,bold=false)=>`<w:p><w:pPr><w:spacing w:after="100"/><w:ind w:left="${Math.min(level,12)*300}"/></w:pPr><w:r><w:rPr>${bold?'<w:b/>':''}<w:sz w:val="${bold?28:22}"/></w:rPr><w:t xml:space="preserve">${esc(text)}</w:t></w:r></w:p>`;const walk=(n,d)=>{paragraphs.push(para((d?'• ':'')+(n.emoji?n.emoji+' ':'')+n.text,d,d<2));if(erMode())for(const a of entityFields(n))paragraphs.push(para([a.key,a.name,a.type].filter(Boolean).join(' '),d+1));if(currentMode()==='org')for(const t of [n.org?.role,n.org?.department].filter(Boolean))paragraphs.push(para(t,d+1));for(const line of configReport(n))paragraphs.push(para(line,d+1));for(const task of v9Items(n)){paragraphs.push(para(`${task.completed?'☑':'☐'} ${task.title} · ${v9Name(task.categoryId)}`,d+1));if(task.description)paragraphs.push(para(task.description,d+2));}if(n.link)paragraphs.push(para(n.link,d+1));for(const c of n.comments||[])paragraphs.push(para(`Kommentar (${c.author}): ${c.text}`,d+1));if(n.files?.length)paragraphs.push(para('Anhänge: '+n.files.map(f=>f.name).join(', '),d+1));kids(n.id).forEach(k=>walk(k,d+1));};walk(root(),0);if(erMode())for(const e of map.edges.filter(e=>e.kind==='er'||!e.kind))paragraphs.push(para(`${nodeBy(e.from)?.text} (${e.cardinalityFrom||'1'}) – ${e.label||'Beziehung'} – ${nodeBy(e.to)?.text} (${e.cardinalityTo||'0..*'})`));return zip({'[Content_Types].xml':XML+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>','_rels/.rels':XML+`<Relationships xmlns="${relNS}"><Relationship Id="rId1" Type="${officeRel}officeDocument" Target="word/document.xml"/></Relationships>`,'word/document.xml':XML+`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paragraphs.join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`});}
+function docx(){const paragraphs=[];const para=(text,level=0,bold=false)=>`<w:p><w:pPr><w:spacing w:after="100"/><w:ind w:left="${Math.min(level,12)*300}"/></w:pPr><w:r><w:rPr>${bold?'<w:b/>':''}<w:sz w:val="${bold?28:22}"/></w:rPr><w:t xml:space="preserve">${esc(text)}</w:t></w:r></w:p>`;const walk=(n,d)=>{paragraphs.push(para((d?'• ':'')+(n.emoji?n.emoji+' ':'')+n.text,d,d<2));if(erMode())for(const a of entityFields(n))paragraphs.push(para([a.key,a.name,a.type].filter(Boolean).join(' '),d+1));if(currentMode()==='org')for(const t of [n.org?.role,n.org?.department].filter(Boolean))paragraphs.push(para(t,d+1));if(n.nodeTable)paragraphs.push(ntWord(n.nodeTable));for(const line of configReport(n))paragraphs.push(para(line,d+1));for(const task of v9Items(n)){paragraphs.push(para(`${task.completed?'☑':'☐'} ${task.title} · ${v9Name(task.categoryId)}`,d+1));if(task.description)paragraphs.push(para(task.description,d+2));}if(n.link)paragraphs.push(para(n.link,d+1));for(const c of n.comments||[])paragraphs.push(para(`Kommentar (${c.author}): ${c.text}`,d+1));if(n.files?.length)paragraphs.push(para('Anhänge: '+n.files.map(f=>f.name).join(', '),d+1));kids(n.id).forEach(k=>walk(k,d+1));};walk(root(),0);if(erMode())for(const e of map.edges.filter(e=>e.kind==='er'||!e.kind))paragraphs.push(para(`${nodeBy(e.from)?.text} (${e.cardinalityFrom||'1'}) – ${e.label||'Beziehung'} – ${nodeBy(e.to)?.text} (${e.cardinalityTo||'0..*'})`));return zip({'[Content_Types].xml':XML+'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>','_rels/.rels':XML+`<Relationships xmlns="${relNS}"><Relationship Id="rId1" Type="${officeRel}officeDocument" Target="word/document.xml"/></Relationships>`,'word/document.xml':XML+`<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${paragraphs.join('')}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr></w:body></w:document>`});}
 
 const pptNS='xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"';
 const slideWidth=12192000,slideHeight=6858000;
@@ -972,9 +972,20 @@ function pptScene(photoData){
   const photo=photoData.get(s.src),k=Math.min(w/photo.width,h/photo.height),pw=photo.width*k,ph=photo.height*k,rid=relation('image','../media/'+photo.name);
   return `<p:pic><p:nvPicPr><p:cNvPr id="${nextId++}" name="${xmlText(s.title)}"/><p:cNvPicPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${rid}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${tf(x-pw/2,y-ph/2,pw,ph)}${pptPreset('rect')}</p:spPr></p:pic>`;
  }
+ function ntSlide(n){
+  if(!n.nodeTable)return '';
+  const m=metrics(n),g=m.ntGrid,k=g.k,num=v=>Math.max(1,len(v*k));
+  const frame=tf(n.x-m.w/2,n.y+m.h/2-g.height*k,m.w,g.height*k).replaceAll('a:xfrm','p:xfrm');
+  const border=['L','R','T','B'].map(edge=>'<a:ln'+edge+' w="'+num(.75)+'">'+pptFill('#b6c0b1')+'<a:prstDash val="solid"/></a:ln'+edge+'>').join('');
+  const table=g.rows.map((row,y)=>{
+   const [bg,ink]=ntPaintRow(n,row,y);
+   return '<a:tr h="'+num(row.h)+'">'+n.nodeTable.rows[y].map(v=>'<a:tc><a:txBody><a:bodyPr/><a:lstStyle/>'+v.split('\n').map(line=>para(line,{size:11.5*k,bold:row.head,ink})).join('')+'</a:txBody><a:tcPr marL="'+num(6)+'" marR="'+num(6)+'" marT="'+num(2)+'" marB="'+num(2)+'" anchor="ctr">'+border+pptFill(bg)+'</a:tcPr></a:tc>').join('')+'</a:tr>';
+  }).join('');
+  return '<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="'+nextId+++'" name="Tabelle · '+xmlText(n.text)+'"/><p:cNvGraphicFramePr/><p:nvPr/></p:nvGraphicFramePr>'+frame+'<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/table"><a:tbl><a:tblPr firstRow="'+(n.nodeTable.header?1:0)+'"/><a:tblGrid>'+g.ws.map(w=>'<a:gridCol w="'+num(w)+'"/>').join('')+'</a:tblGrid>'+table+'</a:tbl></a:graphicData></a:graphic></p:graphicFrame>';
+ }
  function nodeShapes(n){
-  const final=metrics(n),m=final.resizeDesign||final,k=final.resizeScale||1,x=n.x-m.w/2,y=n.y-m.h/2,id=nodeIds.get(n.id);
-  const localX=x=>n.x+(x-n.x)*k,localY=y=>n.y+(y-n.y)*k;
+  const full=metrics(n),final=full.ntBase||full,m=final.resizeDesign||final,k=final.resizeScale||1,x=n.x-m.w/2,y=n.y-m.h/2,id=nodeIds.get(n.id);
+  const localX=x=>n.x+(x-n.x)*k,localY=y=>n.y+(y-n.y)*k+(final.h-full.h)/2;
   const frame=(x,y,w,h)=>tf(localX(x),localY(y),w*k,h*k),base=frame(x,y,m.w,m.h);
   const paragraph=(s,o)=>para(s,{...o,size:(o.size||14)*k,before:(o.before||0)*k,tabs:o.tabs?.map(x=>x*k)});
   const card=(id,name,box,kind,fill,outline,paragraphs,insets,anchor,isLabel)=>shape(id,name,box,kind,fill,outline,paragraphs,insets.map(x=>x*k),anchor,isLabel);
@@ -989,7 +1000,7 @@ function pptScene(photoData){
   if(signatureOf(n))return card(id,n.text,base,'rect','none','none',m.lines.map(line=>paragraph(line,{font:m.font,size:m.fs,ink:nodePaint(n).fg})),[10,70,10,3])+sigPicture(signatureOf(n),n.x,localY(y+34),94*k,62*k);
   if(peopleOrgActive()){
    const c=peopleOrgColor(n),fg=n.style?.color||readableInk(c),r=peopleOrgLines(n,m),ay=y+(m.h-70)/2;
-   const ps=[...r.name.map(s=>paragraph(s,{size:r.fs,bold:true,align:'ctr',ink:fg,font:r.font})),...r.role.map(s=>paragraph(s,{size:13,align:'ctr',ink:fg,font:r.font})),...r.department.map(s=>paragraph(s,{size:11,align:'ctr',ink:fg,font:r.font}))];
+   const ps=[...r.name.map(s=>paragraph(s,{size:r.fs,...rbPptTitle(n),align:'ctr',ink:fg,font:r.font})),...r.role.map(s=>paragraph(s,{size:13,align:'ctr',ink:fg,font:r.font})),...r.department.map(s=>paragraph(s,{size:11,align:'ctr',ink:fg,font:r.font}))];
    let result=card(id,n.text,base,'rect',c,'none',ps,[80,4,8,4],'ctr');
    result+=card(nextId++,'Foto-Rahmen · '+n.text,frame(x+11,ay,56,70),'rect','#f7f8f2','none',[],[0,0,0,0]);
    if(n.image&&photoData.has(n.image))result+=sigPicture({src:n.image,title:'Foto · '+n.text},localX(x+39),localY(ay+35),50*k,64*k);
@@ -1000,7 +1011,7 @@ function pptScene(photoData){
   const st=n.style||{},link=/^https?:\/\//i.test(n.link||'')?relation('hyperlink',n.link,true):'';
   if(advanced()){
    const c=cardColors(n);ink=c.fg;fill=c.bg;line=c.accent;insets=[13,6,13,6];
-   p=m.lines.map(s=>paragraph(s,{size:m.fs,bold:true,ink,font:m.font,link}));
+   p=m.lines.map(s=>paragraph(s,{size:m.fs,...rbPptTitle(n),ink,font:m.font,link}));
    if(erMode()){
     for(const a of entityFields(n))p.push(paragraph([a.key||'',a.name,a.type].join('\t'),{ink,font:m.font,size:12,tabs:[42,m.w-m.typeW-29],before:4}));
    }else{
@@ -1011,7 +1022,7 @@ function pptScene(photoData){
    const paint=nodePaint(n);fill=paint.bg;line=paint.stroke;ink=paint.fg;
    kind=currentMode()==='flowchart'?({process:'rect',decision:'diamond',input:'parallelogram',terminator:'flowChartTerminator'}[nodeType(n)]):(st.shape==='square'?'rect':st.shape==='pill'?'flowChartTerminator':'roundRect');
    insets=[2,1,2,1];
-   const options={size:m.fs,bold:st.bold||depth(n)===0,italic:st.italic,underline:st.underline,strike:st.strike,ink,font:m.font,align:'ctr',link};
+   const options={size:m.fs,bold:rbBold(n),italic:st.italic,underline:st.underline,strike:st.strike,ink,font:m.font,align:'ctr',link};
    p=m.lines.map(s=>paragraph(s,options));
    const meta=[n.task?[n.task.status,n.task.assignees].filter(Boolean).join(' · '):'',n.files?.length?n.files.length+' Anh.':'',n.comments?.length?n.comments.length+' Komm.':''].filter(Boolean).join(' · ');
    if(meta)p.push(paragraph(meta,{size:10,align:'ctr',ink}));
@@ -1025,7 +1036,7 @@ function pptScene(photoData){
   }
   return card(id,n.text,base,kind,fill,line,p,insets)+image;
  }
- const objects=routes.map(connector).join('')+routes.filter(r=>r.signature).map(r=>sigPicture(signatureDB.get(r.signature),...r.label,62,32)).join('')+nodes.map(n=>onBoard()?inKind(cardKind(n),()=>nodeShapes(n)):nodeShapes(n)).join('')+labels.map(l=>shape(nextId++,l.text.join(' '),tf(l.x,l.y,l.width,l.height),'rect',l.backdrop?theme().bg:'none','none',l.text.map(s=>para(s,{size:l.size,align:'ctr'})),[0,0,0,0],'ctr',true)).join('');
+ const objects=routes.map(connector).join('')+routes.filter(r=>r.signature).map(r=>sigPicture(signatureDB.get(r.signature),...r.label,62,32)).join('')+nodes.map(n=>(onBoard()?inKind(cardKind(n),()=>nodeShapes(n)):nodeShapes(n))+ntSlide(n)).join('')+labels.map(l=>shape(nextId++,l.text.join(' '),tf(l.x,l.y,l.width,l.height),'rect',l.backdrop?theme().bg:'none','none',l.text.map(s=>para(s,{size:l.size,align:'ctr'})),[0,0,0,0],'ctr',true)).join('');
  const title=map.documentTitle||map.title||root().text;
  const taskObjects=taskBoxes.map(box=>{const tasks=v9NodeTasks(box.n),groups=new Map();for(const t of tasks){const id=studioCategoryId(t);if(!groups.has(id))groups.set(id,[]);groups.get(id).push(t);}let objects=shape(nextId++,'Aufgaben · '+box.n.text,tf(box.x,box.y,box.w,box.h),'roundRect','#ffffff','#94a3b8',[v9Progress(tasks),'',...box.lines].map((s,i)=>para(s,{size:11,bold:i===0,ink:'#1f2937'})),[6,4,6,4],'t'),x=box.x+6;for(const [id,ts] of groups){const width=(box.w-12)*ts.length/tasks.length;objects+=shape(nextId++,'Kategorie '+v9Name(id),tf(x,box.y+24,width,3),'rect','#e2e8f0','none',[para('',{size:1})],[0,0,0,0]);if(ts.some(t=>t.completed))objects+=shape(nextId++,'Fortschritt '+v9Name(id),tf(x,box.y+24,width*ts.filter(t=>t.completed).length/ts.length,3),'rect',v9Color(id),'none',[para('',{size:1})],[0,0,0,0]);x+=width;}return objects;}).join('');
  return {xml:XML+`<p:sld ${pptNS}><p:cSld name="${xmlText(title)}"><p:bg><p:bgPr>${pptFill(theme().bg)}<a:effectLst/></p:bgPr></p:bg><p:spTree>${pptGroup}${objects}${taskObjects}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>`,relationships};
@@ -1337,8 +1348,8 @@ metrics=function(n){if(!advanced())return baseMetrics(n);const font=n.style?.fon
 function cardColors(n){return {accent:n.style?.bg||color(n),fg:n.style?.color||theme().fg,bg:theme().bg};}
 function clipCardText(text,width,font='13px Arial'){ctx.font=font;let t=String(text||'');if(ctx.measureText(t).width<=width)return t;while(t&&ctx.measureText(t+'…').width>width)t=t.slice(0,-1);return t+'…';}
 function advancedCardSVG(n,x,y,m){if(signatureOf(n))return signatureGraphic(n,x,y,m)+`<text fill="${nodePaint(n).fg}" font-family="${esc(m.font)}" font-size="${m.fs}">${m.lines.map((l,i)=>`<tspan x="${x+m.px}" y="${y+m.py+m.fs+i*m.fs*1.35}">${esc(l)}</tspan>`).join('')}</text>`;const c=cardColors(n),attrs=entityFields(n);const name=m.lines.map((s,i)=>`<tspan x="${x+16}" y="${y+14+m.fs+i*m.fs*1.35}">${esc(s)}</tspan>`).join('');let result=`<rect x="${x}" y="${y}" width="${m.w}" height="${m.h}" rx="9" fill="${c.bg}" stroke="${c.accent}" stroke-width="1.8"/>`;
- if(erMode()){result+=`<path d="M ${x+9} ${y} H ${x+m.w-9} Q ${x+m.w} ${y} ${x+m.w} ${y+9} V ${y+m.head} H ${x} V ${y+9} Q ${x} ${y} ${x+9} ${y}" fill="${c.accent}"/><text font-family="${esc(m.font)}" font-size="${m.fs}" font-weight="700" fill="${readableInk(c.accent)}">${name}</text>`;if(!attrs.length)result+=`<text x="${x+16}" y="${y+m.head+23}" fill="${theme().fg}" font-family="Arial" font-size="12">Attribute mit Doppelklick ergänzen</text>`;attrs.forEach((a,i)=>{const yy=y+m.head+i*30;result+=`<path d="M ${x} ${yy} H ${x+m.w}" stroke="${c.accent}" stroke-opacity=".2"/><text x="${x+12}" y="${yy+20}" font-family="Arial" font-size="11" font-weight="700" fill="${c.accent}">${esc(a.key||'')}</text><text x="${x+60}" y="${yy+20}" font-family="${esc(m.font)}" font-size="13" fill="${c.fg}" ${String(a.key).includes('PK')?'text-decoration="underline"':''}>${esc(clipCardText(a.name,m.w-90-m.typeW,'13px '+m.font))}</text><text x="${x+m.w-14}" y="${yy+20}" text-anchor="end" font-family="Arial" font-size="12" fill="${c.fg}">${esc(clipCardText(a.type,m.typeW,'12px Arial'))}</text>`;});
- }else{result+=`<path d="M ${x+9} ${y} H ${x+m.w-9}" stroke="${c.accent}" stroke-width="6"/><text font-family="${esc(m.font)}" font-size="${m.fs}" font-weight="700" fill="${c.fg}">${name}</text>`;let yy=y+14+m.fs+(m.lines.length-1)*m.fs*1.35+9;if(n.org?.role){result+=`<text font-family="${esc(m.font)}" font-size="14" fill="${c.fg}">${m.role.map(s=>{yy+=20;return `<tspan x="${x+16}" y="${yy}">${esc(s)}</tspan>`;}).join('')}</text>`;}if(n.org?.department){yy+=7;result+=`<text font-family="${esc(m.font)}" font-size="12" fill="${c.fg}">${m.department.map(s=>{yy+=17;return `<tspan x="${x+16}" y="${yy}">${esc(s)}</tspan>`;}).join('')}</text>`;}}
+ if(erMode()){result+=`<path d="M ${x+9} ${y} H ${x+m.w-9} Q ${x+m.w} ${y} ${x+m.w} ${y+9} V ${y+m.head} H ${x} V ${y+9} Q ${x} ${y} ${x+9} ${y}" fill="${c.accent}"/><text font-family="${esc(m.font)}" font-size="${m.fs}" ${rbHeading(n)} fill="${readableInk(c.accent)}">${name}</text>`;if(!attrs.length)result+=`<text x="${x+16}" y="${y+m.head+23}" fill="${theme().fg}" font-family="Arial" font-size="12">Attribute mit Doppelklick ergänzen</text>`;attrs.forEach((a,i)=>{const yy=y+m.head+i*30;result+=`<path d="M ${x} ${yy} H ${x+m.w}" stroke="${c.accent}" stroke-opacity=".2"/><text x="${x+12}" y="${yy+20}" font-family="Arial" font-size="11" font-weight="700" fill="${c.accent}">${esc(a.key||'')}</text><text x="${x+60}" y="${yy+20}" font-family="${esc(m.font)}" font-size="13" fill="${c.fg}" ${String(a.key).includes('PK')?'text-decoration="underline"':''}>${esc(clipCardText(a.name,m.w-90-m.typeW,'13px '+m.font))}</text><text x="${x+m.w-14}" y="${yy+20}" text-anchor="end" font-family="Arial" font-size="12" fill="${c.fg}">${esc(clipCardText(a.type,m.typeW,'12px Arial'))}</text>`;});
+ }else{result+=`<path d="M ${x+9} ${y} H ${x+m.w-9}" stroke="${c.accent}" stroke-width="6"/><text font-family="${esc(m.font)}" font-size="${m.fs}" ${rbHeading(n)} fill="${c.fg}">${name}</text>`;let yy=y+14+m.fs+(m.lines.length-1)*m.fs*1.35+9;if(n.org?.role){result+=`<text font-family="${esc(m.font)}" font-size="14" fill="${c.fg}">${m.role.map(s=>{yy+=20;return `<tspan x="${x+16}" y="${yy}">${esc(s)}</tspan>`;}).join('')}</text>`;}if(n.org?.department){yy+=7;result+=`<text font-family="${esc(m.font)}" font-size="12" fill="${c.fg}">${m.department.map(s=>{yy+=17;return `<tspan x="${x+16}" y="${yy}">${esc(s)}</tspan>`;}).join('')}</text>`;}}
  return result;
 }
 const baseNodeMarkup=nodeMarkup;
@@ -1351,7 +1362,7 @@ function relationSVG(e,interactive=false){const a=nodeBy(e.from),b=nodeBy(e.to);
 const baseConnections=connectionsMarkup;
 connectionsMarkup=function(ns,interactive=false){if(onBoard())return canvasLines(ns,interactive);if(!erMode()){const old=map.edges;map.edges=old.filter(e=>e.kind!=='er');try{const result=baseConnections(ns,interactive);return ['org','system'].includes(currentMode())&&interactive?result.replace(/<path class="edge cross" data-edge="([^"]+)" d="([^"]+)"/g,(match,id,d)=>`<path class="relation-hit" data-edge="${id}" d="${d}" stroke="transparent" stroke-width="18" fill="none"/>${match}`):result;}finally{map.edges=old;}}return map.edges.filter(e=>e.kind==='er'||!e.kind).map(e=>signatureOf(e)?sigWireSVG(e,interactive):relationSVG(e,interactive)).join('');};
 const baseExportSVG=exportSVG;
-exportSVG=function(){if(!advanced())return baseExportSVG();const ns=visible(),b=includeERBounds(groupBounds(ns)),pad=100;for(const e of map.edges.filter(e=>erMode()&&(e.kind==='er'||!e.kind))){const a=nodeBy(e.from),c=nodeBy(e.to);if(a&&c)for(const [x,y] of relationGeometry(a,c,e).points){b.r=Math.max(b.r,x+100);b.l=Math.min(b.l,x-60);b.t=Math.min(b.t,y-35);b.b=Math.max(b.b,y+35);}}const w=Math.ceil(b.r-b.l+pad*2),h=Math.ceil(b.b-b.t+pad*2);return {w,h,text:`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${b.l-pad} ${b.t-pad} ${w} ${h}"><rect x="${b.l-pad}" y="${b.t-pad}" width="${w}" height="${h}" fill="${theme().bg}"/>${connectionsMarkup(ns)}${ns.map(n=>{const m=metrics(n);return advancedCardSVG(n,n.x-m.w/2,n.y-m.h/2,m);}).join('')}</svg>`};};
+exportSVG=function(){if(!advanced())return baseExportSVG();const ns=visible(),b=includeERBounds(groupBounds(ns)),pad=100;for(const e of map.edges.filter(e=>erMode()&&(e.kind==='er'||!e.kind))){const a=nodeBy(e.from),c=nodeBy(e.to);if(a&&c)for(const [x,y] of relationGeometry(a,c,e).points){b.r=Math.max(b.r,x+100);b.l=Math.min(b.l,x-60);b.t=Math.min(b.t,y-35);b.b=Math.max(b.b,y+35);}}const w=Math.ceil(b.r-b.l+pad*2),h=Math.ceil(b.b-b.t+pad*2);return {w,h,text:`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="${b.l-pad} ${b.t-pad} ${w} ${h}"><rect x="${b.l-pad}" y="${b.t-pad}" width="${w}" height="${h}" fill="${theme().bg}"/>${connectionsMarkup(ns)}${ns.map(ntExport).join('')}</svg>`};};
 function gridLayoutER(){const ns=map.nodes;const columns=Math.max(1,Math.min(8,chartSettings().erColumns||Math.ceil(Math.sqrt(ns.length))));const cw=Math.max(...ns.map(n=>metrics(n).w))+150,ch=Math.max(...ns.map(n=>metrics(n).h))+115;const order=[];const pending=new Set(ns.map(n=>n.id));while(pending.size){const first=ns.find(n=>pending.has(n.id)&&!map.edges.some(e=>e.to===n.id&&e.from!==n.id&&pending.has(e.from)))||ns.find(n=>pending.has(n.id));const q=[first.id];while(q.length){const id=q.shift();if(!pending.has(id))continue;pending.delete(id);order.push(nodeBy(id));for(const e of map.edges)if(e.from===id&&pending.has(e.to))q.push(e.to);}}order.forEach((n,i)=>{n.x=(i%columns)*cw;n.y=Math.floor(i/columns)*ch;});}
 function orgLayout(start=root(),anchor=false){const horizontal=chartDirection()==='horizontal',origin={x:start.x,y:start.y},sizes=[];const record=(n,d)=>{const m=metrics(n);sizes[d]=Math.max(sizes[d]||0,horizontal?m.w:m.h);if(!n.collapsed)kids(n.id).forEach(c=>record(c,d+1));};record(start,0);const centers=[0];for(let i=1;i<sizes.length;i++)centers[i]=centers[i-1]+sizes[i-1]/2+90+sizes[i]/2;function build(n,d){const m=metrics(n),extent=horizontal?m.h:m.w,cs=n.collapsed?[]:kids(n.id).map(c=>build(c,d+1));const total=cs.reduce((s,c)=>s+c.span,0)+Math.max(0,cs.length-1)*45,span=Math.max(extent,total);let pos=-total/2;const result=[{n,primary:centers[d],secondary:0}];for(const c of cs){const mid=pos+c.span/2;result.push(...c.result.map(p=>({...p,secondary:p.secondary+mid})));pos+=c.span+45;}return {span,result};}for(const p of build(start,0).result){p.n.x=(anchor?origin.x:0)+(horizontal?p.primary:p.secondary);p.n.y=(anchor?origin.y:0)+(horizontal?p.secondary:p.primary);}}
 const baseLayout=layout;layout=function(){if(erMode())gridLayoutER();else if(currentMode()==='org')orgLayout();else baseLayout();stashPositions();};
@@ -3121,7 +3132,7 @@ function v8InspectorUI(){const box=$('v8InspectorBody'),n=nodeBy(v8PortNode)||ch
 function v8Refresh(){if(!$('v8Workspace')||!map)return;
  if(v8Edge&&!map.edges.some(edge=>edge.id===v8Edge))v8Edge='';
  if(v8PortNode&&!nodeBy(v8PortNode))v8PortNode=v8Port='';
- studioSyncUI();const body=document.body;body.classList.toggle('v8-left-open',v8Left);body.classList.toggle('v8-right-open',v8Right);body.classList.toggle('v8-pro',v8Mode==='pro');$('v8Mode').value=v8Mode;const legacy=!$('sidebar').classList.contains('hidden');body.classList.toggle('v8-legacy-open',legacy);v8Toolbar();const c=onBoard()?boardSettings():null;const libkey=JSON.stringify([map.id,currentMode(),v8Mode,map.readonly,spaceArea(),spaceFull(spaceArea()),onBoard()?c.symbols?.map(x=>[x.id,x.name,x.category]):chosen()?.id]);if(libkey!==v8LibKey){v8LibKey=libkey;v8LibraryUI();}const n=nodeBy(v8PortNode)||chosen();const key=JSON.stringify([map.id,currentMode(),v8Mode,n?.placement,[...selected],n&&[n.id,n.text,n.network,n.layer,n.style,n.groupId],v8Edge,v8PortNode,v8Port,map.edges.filter(e=>e.id===v8Edge||e.from===n?.id||e.to===n?.id).map(e=>[e.id,e.from,e.to,e.fromPort,e.toPort,e.label,e.cable]),map.readonly,c?.layers]);if(key!==v8Key){v8Key=key;v8InspectorUI();}v8Status();}
+ studioSyncUI();const body=document.body;body.classList.toggle('v8-left-open',v8Left);body.classList.toggle('v8-right-open',v8Right);body.classList.toggle('v8-pro',v8Mode==='pro');$('v8Mode').value=v8Mode;const legacy=!$('sidebar').classList.contains('hidden');body.classList.toggle('v8-legacy-open',legacy);v8Toolbar();const c=onBoard()?boardSettings():null;const libkey=JSON.stringify([map.id,currentMode(),v8Mode,map.readonly,spaceArea(),spaceFull(spaceArea()),onBoard()?c.symbols?.map(x=>[x.id,x.name,x.category]):chosen()?.id]);if(libkey!==v8LibKey){v8LibKey=libkey;v8LibraryUI();}const n=nodeBy(v8PortNode)||chosen();const key=JSON.stringify([map.id,currentMode(),v8Mode,n?.placement,[...selected],n&&[n.id,n.text,n.network,n.layer,n.style,n.groupId,n.nodeTable?.rows.length,n.nodeTable?.rows[0].length],v8Edge,v8PortNode,v8Port,map.edges.filter(e=>e.id===v8Edge||e.from===n?.id||e.to===n?.id).map(e=>[e.id,e.from,e.to,e.fromPort,e.toPort,e.label,e.cable]),map.readonly,c?.layers]);if(key!==v8Key){v8Key=key;v8InspectorUI();}v8Status();}
 function v8Status(){if(!$('v8Status'))return;$('v8Status').textContent=`${$('nodes').querySelectorAll('[data-node]').length} Elemente · ${map.edges.length} Zusatzverbindungen${onBoard()?' · Ebene: '+(boardSettings().layers.find(l=>l.id===boardSettings().active)?.name||''):''} · ${Math.round(view.z*100)} %`;}
 const v8RenderBefore=render;render=function(){v8RenderBefore();v8Refresh();};const v8SelectBefore=select;select=function(id,multi){v8Edge='';v8PortNode='';v8SelectBefore(id,multi);v8Refresh();};const v8SideBefore=side;side=function(...a){v8SideBefore(...a);document.body.classList.add('v8-legacy-open');};const v8CloseBefore=closeSide;closeSide=function(){v8CloseBefore();document.body.classList.toggle('v8-legacy-open',!$('sidebar').classList.contains('hidden'));v8Refresh();};
 const v8AreaBefore=visibleArea;visibleArea=function(){if(!$('v8Workspace'))return v8AreaBefore();const narrow=innerWidth<850,legacy=!$('sidebar').classList.contains('hidden'),l=v8Left&&!narrow?$('v8Library').getBoundingClientRect().right:0,r=legacy&&!narrow?$('sidebar').getBoundingClientRect().left:v8Right&&!narrow?$('v8Inspector').getBoundingClientRect().left:innerWidth,t=$('v8Toolbar').getBoundingClientRect().bottom+12,b=$('dock').getBoundingClientRect().top-12;return {x:l+12,y:t,w:Math.max(80,r-l-24),h:Math.max(56,b-t)};};
@@ -3772,7 +3783,7 @@ function peopleOrgSVG(n,x,y,m){
  const c=peopleOrgColor(n),fg=n.style?.color||readableInk(c),r=peopleOrgLines(n,m),ax=x+11,ay=y+(m.h-70)/2,tx=x+81,tw=m.w-89;
  const avatar=n.image?`<image href="${esc(n.image)}" x="${ax+3}" y="${ay+3}" width="50" height="64" preserveAspectRatio="xMidYMid slice"/>`:`<circle cx="${ax+28}" cy="${ay+24}" r="12" fill="#b5bcae"/><path d="M ${ax+7} ${ay+65} Q ${ax+8} ${ay+43} ${ax+28} ${ay+42} Q ${ax+48} ${ay+43} ${ax+49} ${ay+65} Z" fill="#8b9883"/>`;
  const rows=[...r.name.map(t=>[t,r.fs,700]),...r.role.map(t=>[t,13,400]),...r.department.map(t=>[t,11,400])],lineHeight=18,start=y+(m.h-(rows.length-1)*lineHeight)/2+5;
- return `<rect x="${x}" y="${y}" width="${m.w}" height="${m.h}" rx="3" fill="${c}"/><rect x="${ax}" y="${ay}" width="56" height="70" rx="2" fill="#f7f8f2"/>${avatar}<text fill="${esc(fg)}" font-family="${esc(r.font)}" text-anchor="middle">${rows.map(([t,size,b],i)=>`<tspan x="${tx+tw/2}" y="${start+i*lineHeight}" font-size="${size}" font-weight="${b}">${esc(t)}</tspan>`).join('')}</text>`;
+ return `<rect x="${x}" y="${y}" width="${m.w}" height="${m.h}" rx="3" fill="${c}"/><rect x="${ax}" y="${ay}" width="56" height="70" rx="2" fill="#f7f8f2"/>${avatar}<text fill="${esc(fg)}" font-family="${esc(r.font)}" text-anchor="middle">${rows.map(([t,size,b],i)=>`<tspan x="${tx+tw/2}" y="${start+i*lineHeight}" font-size="${size}" ${b===700?rbHeading(n):'font-weight="400" data-subtitle="true"'}>${esc(t)}</tspan>`).join('')}</text>`;
 }
 const peopleOrgGraphicBefore=advancedCardSVG;advancedCardSVG=function(n,x,y,m){if(peopleOrgActive()&&!signatureOf(n))return peopleOrgSVG(n,x,y,m);return peopleOrgGraphicBefore(n,x,y,m);};
 const peopleOrgColorBefore=color;color=function(n){return peopleOrgActive()?'#7b9070':peopleOrgColorBefore(n);};
@@ -3946,6 +3957,10 @@ const studioHints={
 function studioDisabled(action){
  const n=chosen(),ro=!!map.readonly,locked=ro||v5NodeLocked(n);
  if(['zoomIn','zoomOut','zoomDetail','layoutHelp','tasks','help','view','more','milLibraries','dashLibrary','military','save','saveTabs','svg','slides','export','new','draftImport','history','selectionToggle','selectAllNodes','fit','catalog','cables','relations','layers','spaceForms','spaceNetwork','spaceSignatures'].includes(action))return false;
+ if(['left','right','team','library','open','trash','print','share'].includes(action))return false;
+ if(action==='table')return !n||!!v8Edge||!!v8PortNode||selected.size!==1||locked;
+ if(action==='attach')return !n||locked;
+ if(action==='style')return rbState().off;
  if(action==='copy')return !selected.size;
  if(ro)return true;
  if(action==='pattern')return !studioCanBranch()||locked||studioFixed(n,'branch');if(action==='image')return !n||locked;if(action==='pins')return !n||locked;if(action==='edgeEdit')return !v8Edge||onBoard()&&v5LayerLocked(map.edges.find(e=>e.id===v8Edge)?.layer);
@@ -3966,18 +3981,6 @@ function studioShelfActions(area,full){
  }
  return rows;
 }
-function studioFitTools(){
- const bar=$('v8MainTools');if(!bar||!bar.clientWidth||homeScreen)return;
- const btns=[...bar.querySelectorAll('button')];if(!btns.length)return;
- const key=[bar.clientWidth,innerWidth,bar._contents].join('|');if(bar._sizeKey===key)return;
- bar._sizeKey=key;btns.forEach(b=>b.hidden=false);
- const main=btns[0],items=btns.filter(b=>b!==main&&!['tasks','more'].includes(b.dataset.v8));
- const weight=a=>({layout:10,fromDiagram:10,alignment:9,pattern:8,pins:7,rebuild:1,routes:3,selectionToggle:4,milLibraries:9,undo:8,edit:7,connect:6,layers:5,redo:4,save:3,svg:1})[a]??5;
- items.sort((a,b)=>weight(a.dataset.v8)-weight(b.dataset.v8));
- for(const b of items){if(bar.scrollWidth<=bar.clientWidth)break;b.hidden=true;}
- if(bar.scrollWidth>bar.clientWidth&&main&&!['tasks','more'].includes(main.dataset.v8))main.hidden=true;
- if(bar.contains(document.activeElement)&&document.activeElement.hidden)bar.querySelector('[data-v8="more"]')?.focus();
-}
 function studioTools(){
  const area=spaceArea(),profile=spaceProfiles[area],node=chosen(),board=onBoard(),seen=new Set();
  const group=(title,rows)=>{const buttons=rows.filter(Boolean).flatMap(([a,label])=>{
@@ -3989,7 +3992,7 @@ function studioTools(){
  +group('Auswahl und Bearbeitung',[
   ['fromDiagram','Aus Diagramm'],['pins','Fixierung & Unterstellung'],['selectionToggle',selectionTool?'Mehrfachauswahl beenden':'Mehrere auswählen'],['selectAllNodes','Alle auswählen'],
   ['undo','Rückgängig'],['redo','Wiederholen'],['copy','Kopieren'],['cut','Ausschneiden'],['paste','Einfügen'],['delete','Löschen'],
-  ['style','Format · Farbe und Schrift'],['details','Bilder, Links und Anhänge'],['task','Aufgabe hinzufügen'],['tasks','Aufgabenzentrale'],['emoji','Emoji'],['arrangement','Form und Verbindungen'],
+  ['style','Format · Farbe und Schrift'],['table','Tabelle einfügen oder bearbeiten'],['attach','Datei anhängen'],['left','Bibliothek einblenden'],['right','Eigenschaften einblenden'],['details','Bilder, Links und Anhänge'],['task','Aufgabe hinzufügen'],['tasks','Aufgabenzentrale'],['emoji','Emoji'],['arrangement','Form und Verbindungen'],
   !erMode()&&['setParent','Überordnung ändern'],!erMode()&&['sibling','Gleichrangiges Element'],area==='org'&&['layoutBranch','Teilbaum anordnen'],
   board&&['group','Gruppieren'],board&&['ungroup','Gruppe auflösen']])
  +group('Ansicht und Anordnung',[['layout','Intelligent ausrichten'],['rebuild','Neu aufbauen'],!erMode()&&['pattern','Unterstellung'],!erMode()&&['routes','Linien optimieren'],['image','Bild'],['zoomOut','Verkleinern'],['zoomIn','Vergrößern'],['fit','Einpassen'],['print','Drucken'],['share','Weitergeben'],['alignment','Ausrichten'],['zoomDetail','Ansicht und Details nach Zoom'],['themes','Design wählen'],['history','Verlauf']])
@@ -3997,7 +4000,7 @@ function studioTools(){
   ['dashLibrary','Diagramm-Symbole'],['military','MilSymGen öffnen'],['milLibraries','MilSymGen-Bibliotheken'],['signatures','IT-Signaturen'],
   board&&['symbol','Bild als Symbol'],board&&['compose','Signaturen kombinieren'],board&&['stack','Rack-Stack'],board&&['netView','Netzwerk-Ansicht'],board&&['cables','Kabel und CSV'],
   board&&['ports','Ports anlegen'],board&&['service','Dienst anlegen']])
- +group('Dateien und Hilfe',[['new','Neues Diagramm'],['draftImport','Aus Skizze oder Notizen'],['save','Diagramm sichern'],['saveTabs','Alle Tabs sichern'],['svg','SVG exportieren'],['slides','PowerPoint'],['export','Weitere Exportformate'],['help','Anleitung']]);
+ +group('Dateien und Hilfe',[['open','Datei öffnen'],['team','Teamordner'],['assistant','KI-Textaustausch'],['library','Meine Diagramme'],['rename','Umbenennen'],['trash','Papierkorb'],['new','Neues Diagramm'],['draftImport','Aus Skizze oder Notizen'],['save','Diagramm sichern'],['saveTabs','Alle Tabs sichern'],['svg','SVG exportieren'],['slides','PowerPoint'],['export','Weitere Exportformate'],['help','Anleitung']]);
  side('Alle Werkzeuge',`<label class="studio-tool-search"><input type="search" id="studioFindTool" placeholder="Werkzeug suchen …" aria-label="Werkzeug suchen"></label>${tools}<p id="studioNoTools" hidden>Kein passendes Werkzeug.</p>`,'tools');
  const box=$('sideContent'),search=$('studioFindTool');
  if(!search)return;
@@ -4094,7 +4097,7 @@ function studioBindNavigation(){
  };
  document.addEventListener('pointerdown',hideOutside,true);document.addEventListener('focusin',hideOutside,true);
  document.addEventListener('keydown',e=>{
-  if(e.isComposing||e.defaultPrevented||resizeDrag||$('modal').open||$('draftImport').open)return;
+  if((e.key==='Escape'&&(rbBrush||$('rbTrack')?.querySelector('.rb-pop')))||e.isComposing||e.defaultPrevented||resizeDrag||$('modal').open||$('draftImport').open)return;
   const target=e.target,key=e.key;
   if(studioGenOverlay){if(key==='Escape'){e.preventDefault();studioGeneratorClose();}return;}
   const pop=opened(ctx)?ctx:opened(menu)?menu:null;
@@ -4114,7 +4117,7 @@ function studioBindNavigation(){
    v8Left=v8Right=false;v8Refresh();canvas.focus();e.preventDefault();e.stopPropagation();return;
   }
   if(key==='F6'&&!homeScreen){
-   const els=[trigger,$('diagramTabs').querySelector('[tabindex="0"]'),first($('v8MainTools')),$('v8LibraryBody').querySelector('button:not(:disabled)'),canvas,$('closeSide'),first($('v8InspectorBody')),first($('dock'))].filter(el=>el&&el.getClientRects().length);
+   const els=[trigger,$('diagramTabs').querySelector('[tabindex="0"]'),$('studioTabs').querySelector('[aria-selected=true]')?.offsetWidth?$('studioTabs').querySelector('[aria-selected=true]'):$('rbTabSelect'),$('v8LibraryBody').querySelector('button:not(:disabled)'),canvas,$('closeSide'),first($('v8InspectorBody')),first($('dock'))].filter(el=>el&&el.getClientRects().length);
    const i=els.findIndex(el=>el.closest('nav,aside,header,#canvas,#dock')?.contains(target));
    els[(i+(e.shiftKey?-1:1)+els.length)%els.length]?.focus();e.preventDefault();e.stopPropagation();return;
   }
@@ -4139,7 +4142,7 @@ function studioBindNavigation(){
   }
  },true);
  if(typeof ResizeObserver==='function'){
-  const ob=new ResizeObserver(()=>studioFitTools());ob.observe($('v8MainTools'));
+  const ob=new ResizeObserver(()=>studioFitTools());ob.observe($('v8Toolbar'));
  }
  $('modal').addEventListener('close',()=>{if(!$('modal').open)studioPrepareDialog();});
 }
@@ -5029,9 +5032,6 @@ function studioBranchGap(parent,w,h,obstacles){
  return choices.sort((a,b)=>a[1]-b[1])[0];
 }
 
-// Compact two-row ribbon. One dispatcher is shared with the sidebars and keyboard shortcuts.
-let studioTab='home',studioRibbonDoc='';
-const studioTabLabels={home:'Start',insert:'Einfügen',arrange:'Anordnen',view:'Ansicht',output:'Ausgabe'};
 Object.assign(studioHints,{
  layout:'Reihen und Spalten begradigen · Vorschau vor dem Übernehmen',
  fromDiagram:'Elemente, Teilbäume und interne Verbindungen aus einem anderen Diagramm kopieren',
@@ -5042,68 +5042,636 @@ Object.assign(studioHints,{
  routes:'Verbindungen automatisch führen. Manuelle Wegpunkte bleiben erhalten.',
  left:'Bibliotheken ein- oder ausblenden',right:'Eigenschaften und Formatierung ein- oder ausblenden'
 });
-function studioRibbonInit(){
- const el=$('studioTabs');if(!el)return;
- el.innerHTML=Object.entries(studioTabLabels).map(([id,t])=>'<button type="button" aria-controls="v8MainTools" data-ribbon="'+id+'">'+t+'</button>').join('');
- const choose=b=>{
-  if(!b||!finishCard())return;
-  studioTab=b.dataset.ribbon;studioToolbar();b.focus();b.scrollIntoView?.({block:'nearest',inline:'nearest'});
+// Vector artwork lives in the document so exported workspaces use the same controls.
+const rbArt={
+ paste:['M8 5H4v16h11v-2 M9 3h6v4H9z M16 5h2v3','M10 10h10v12H10z M13 14h4m-4 3h3'],
+ copy:['M8 4h12v14h-3 M5 2h10v2','M3 7h12v15H3z M6 11h6m-6 4h5'],
+ cut:['M5 6l14 14M5 18L19 4','M8 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M8 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0'],
+ brush:['M3 3h14v6H3z M17 6h4v6H11v3','M9 15h4v7H9z M6 5v2m3-2v2'],
+ undo:['M4 10h10a6 6 0 0 1 0 12h-2','M10 4l-6 6 6 6'],
+ redo:['M20 10H10a6 6 0 0 0 0 12h2','M14 4l6 6-6 6'],
+ history:['M3 12a9 9 0 1 1 2 6 M3 6v6h6','M12 6v6l4 2'],
+ child:['M2 3h9v6H2z M6 9v9h5m2-4h9v7h-9z','M18 3v7m-3.5-3.5h7'],
+ sibling:['M8 3h12v6H8z M3 6h5M3 5v13h5','M8 15h12v6H8z'],
+ new:['M2 7h20v14H2z M12 11h7m-7 4h7','M6 2v10M1 7h10'],
+ open:['M2 6h8l2 2h9v3 M2 6v14h16l4-9H6l-4 9','M5 3h6l2 2h5'],
+ save:['M3 3h14l4 4v14H3z M7 3v6h9V3','M7 21v-8h10v8M10 16h4'],
+ saveTabs:['M2 6v16h16M6 2h12l4 4v12H6z','M10 2v6h7V2M10 18v-6h8v6'],
+ fromDiagram:['M2 3h11v11H2z M5 6h5M5 10h2','M11 18h10m-3-3 3 3-3 3M16 5h6v7'],
+ draftImport:['M5 2h11l3 3v5M5 2v20h13M8 7h7m-7 4h4','M10 19l1-4 8-8 3 3-8 8z'],
+ edit:['M3 17l-1 5 5-1L21 7l-4-4z M14 6l4 4','M11 21h11M4 16l4 4'],
+ delete:['M5 7l1 14h12l1-14M9 7v11m6-11v11','M3 5h18M9 5V2h6v3','#be5345'],
+ connect:['M2 2h7v6H2z M15 16h7v6h-7z','M9 5h9v7m-3-3 3 3 3-3'],
+ selectionToggle:['M10 3H4v6M4 12v3m0 3v2h3M13 3h2m3 0h2v4','M10 9l2 12 3-5 5-2z'],
+ selectAllNodes:['M8 3H3v5m13-5h5v5M3 16v5h5m8 0h5v-5','M7 7h10v10H7z'],
+ style:['M3 19 9 4l6 15M5 14h8','M16 5h5v5l-7 7-5-5z M3 22h13'],
+ bg:['M3 12l9-9 8 8-9 9z M5 3l8 8 M17 18q3-6 4 0a2 2 0 0 1-4 0z','M2 22h20'],
+ color:['M5 17 12 2l7 15M8 12h8','M3 21h18'],
+ reset:['M2 15 14 3l8 8-10 10H8z M7 10l8 8','M13 21h9'],
+ tasks:['M4 5h16v16H4z M9 2h6v5H9z','M7 14l3 3 7-7','#41835c'],
+ task:['M3 4h15v16H3zM6 10l2 2 5-5','M18 12v10m-5-5h10'],
+ more:['M16 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0','M14 15l7 7'],
+ details:['M10 14a5 5 0 0 0 7 0l4-4a5 5 0 0 0-7-7l-2 2','M14 10a5 5 0 0 0-7 0l-4 4a5 5 0 0 0 7 7l2-2'],
+ attach:['M20 11 11 20a6 6 0 0 1-8-8L13 2','M6 15l10-10a3 3 0 0 1 4 4l-9 9a1.6 1.6 0 0 1-2-2l8-8'],
+ image:['M2 4h20v16H2z M10 9a2 2 0 1 1-4 0 2 2 0 1 1 4 0','M3 18l6-5 3 2 5-6 5 6','#3680b3'],
+ emoji:['M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9h.1M15 9h.1','M7 14q5 7 10 0','#c48521'],
+ spaceForms:['M2 12h9v10H2z M22 17a5 5 0 1 1-10 0 5 5 0 1 1 10 0','M12 1l6 9H6z','#277eae'],
+ military:['M2 6h20v13H2z M9 3h.1m3 0h.1m3 0h.1','M2 6l20 13M2 19 22 6','#237c96'],
+ milLibraries:['M2 4h4v16H2zM9 4h4v16H9z','M15 5l4-1 4 15-4 1z M2 8h4m3 0h4','#237c96'],
+ dashLibrary:['M2 3h8v8H2z M14 3h8v8h-8z M2 15h8v7H2z','M18 14l5 4-5 5-5-5z'],
+ signatures:['M2 5h20v14H2z M5 8h2m10 8h2','M5 14h3l3-6 3 8 2-5h3','#397eb6'],
+ spaceNetwork:['M2 5h20v6H2zM2 14h20v6H2z','M5 8h.1m3 0h.1M5 17h.1m3 0h.1M15 8h4m-4 9h4','#397eb6'],
+ ports:['M2 5h20v14H2z M6 8v3m4-3v3m4-3v3m4-3v3','M9 18v-4h6v4'],
+ service:['M3 3h18v18H3z M3 8h18M6 5.5h.2','M8 12l3 3-3 3m5 0h4'],
+ layers:['M2 7l10-5 10 5-10 5z M2 12l10 5 10-5','M2 17l10 5 10-5','#4376a0'],
+ erRelation:['M1 6h7v12H1zM16 6h7v12h-7z','M8 12h8m-3-3 3 3-3 3'],
+ pattern:['M8 2h8v6H8z M12 8v4M5 16v-4h14v4','M1 16h8v6H1z M15 16h8v6h-8z'],
+ group:['M3 3h4v4H3zM17 3h4v4h-4z M3 17h4v4H3zM17 17h4v4h-4zM7 5h10M7 19h10M5 7v10M19 7v10','M9 9h6v6H9z'],
+ ungroup:['M2 2h8v8H2zM14 14h8v8h-8z','M14 10l7-7m-5 0h5v5M10 14l-7 7m0-5v5h5'],
+ alignment:['M5 4h13v6H5z M5 14h10v6H5z','M2 1v22'],
+ layout:['M3 6h7v6H3z M14 6h7v6h-7z M3 16h7v5H3z M14 16h7v5h-7z','M1 3h22M12 1v22','#41835c'],
+ pins:['M8 3h12v3h-2l-1 6 3 3v1H5v-1l3-3 2-6H8z','M12 16v6','#b55638'],
+ routes:['M2 4h6v5H2z M16 16h6v5h-6z','M5 9v5h8V6h6v10'],
+ rebuild:['M2 8l5-5 5 5M7 3v11a6 6 0 0 0 10 4','M22 16l-5 5-5-5m5 5V10a6 6 0 0 0-10-4','#b55730'],
+ fit:['M3 9V3h6m6 0h6v6M3 15v6h6m6 0h6v-6','M7 8h10v8H7z'],
+ zoomIn:['M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l7 7','M6 10h8m-4-4v8'],
+ zoomOut:['M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0 M15 15l7 7','M6 10h8'],
+ zoomDetail:['M3 3h15v5M3 3v17h5M6 7h7M6 11h3','M19 14a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0M18 18l4 4'],
+ themes:['M12 2a10 10 0 1 0 0 20c4 0-1-6 4-6h2c7 0 4-14-6-14z','M6 12h.2 M9 7h.2 M14 6h.2 M18 10h.2','#a9682d'],
+ slides:['M7 2h11l4 4v15H7z M16 2v6h6','M2 9h11v11H2z M6 17v-6h2a2 2 0 0 1 0 4H6','#c8542d'],
+ svg:['M3 3h18v18H3z','M6 17Q6 6 17 6M5 15h3v3H5zM15 5h3v3h-3z','#a66e15'],
+ export:['M4 3h9l5 5v4M4 3v18h14v-2M13 3v6h5','M10 15h12m-4-4 4 4-4 4'],
+ print:['M6 9V3h12v6M6 17H2V9h20v8h-4M6 14h12v8H6z','M9 17h6m-6 2h6m3-8h1'],
+ share:['M8 11l9-6M8 13l9 6','M8 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 5a3 3 0 1 1-6 0 3 3 0 1 1 6 0M22 19a3 3 0 1 1-6 0 3 3 0 1 1 6 0'],
+ team:['M7 12a4 4 0 1 1 0-8 4 4 0 1 1 0 8M1 21v-2q0-5 6-5t6 5v2','M14 5a4 4 0 1 1 0 7m1 2q7 0 7 7'],
+ library:['M2 4h8l2 3h10v13H2z','M6 11h12M6 15h7'],
+ help:['M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0','M9 9a3 3 0 1 1 5 2l-2 2v1m0 3v.2'],
+ left:['M2 4h20v16H2z','M8 4v16M5 7v10'],
+ right:['M2 4h20v16H2z','M16 4v16m3-13v10'],
+ up:['M5 15l7-7 7 7'],down:['M5 9l7 7 7-7'],forward:['M9 5l7 7-7 7'],back:['M15 5l-7 7 7 7'],
+ process:['M2 5h20v14H2z'],decision:['M1 12 12 3l11 9-11 9z'],terminator:['M9 5h6a7 7 0 1 1 0 14H9A7 7 0 0 1 9 5z'],input:['M6 5h17l-5 14H1z'],
+ aleft:['M6 5h15v5H6z M6 14h9v5H6z','M2 2v20'],acenterX:['M4 5h16v5H4z M7 14h10v5H7z','M12 2v20'],aright:['M3 5h15v5H3z M9 14h9v5H9z','M22 2v20'],
+ atop:['M5 6h5v15H5z M14 6h5v9h-5z','M2 2h20'],acenterY:['M5 4h5v16H5z M14 7h5v10h-5z','M2 12h20'],abottom:['M5 3h5v15H5z M14 9h5v9h-5z','M2 22h20'],
+ aspaceX:['M5 5h3v14H5z M16 5h3v14h-3z','M2 2v20M22 2v20m-11-10h2'],
+ aspaceY:['M5 5h14v3H5z M5 16h14v3H5z','M2 2h20M2 22h20m-10-11v2'],
+ awidth:['M3 4h18v5H3z M3 15h18v5H3z','M1 2v20M23 2v20'],
+ aheight:['M4 3h5v18H4z M15 3h5v18h-5z','M2 1h20M2 23h20']
+};
+const rbAliases={edgeEdit:'edit',portEdit:'edit',spaceSignatures:'signatures',catalog:'spaceForms',arrangement:'spaceForms',compose:'group',cables:'routes',relations:'erRelation',setParent:'pattern',netView:'spaceNetwork',rename:'edit',trash:'delete',stack:'layers',symbol:'image',importBoard:'fromDiagram',childLeft:'child',childRight:'child',assistant:'draftImport',fold:'pattern',png:'image',pdf:'export',docx:'draftImport',csv:'ports',all:'tasks'};
+function rbIcon(key){
+ const [a,b,tone]=rbArt[rbAliases[key]||key]||rbArt.new;
+ return '<svg class="rb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="'+a+'"/>'+(b?'<path stroke="'+(tone||'var(--rb-ink)')+'" stroke-width="'+(key==='themes'?3.4:1.75)+'" d="'+b+'"/>':'')+'</svg>';
+}
+
+const rbFonts=['Arial','Georgia','Verdana','Courier New','Trebuchet MS'];
+const rbTextStyles={bold:'Fett',italic:'Kursiv',underline:'Unterstrichen',strike:'Durchgestrichen'};
+const rbKind=n=>onBoard()?cardKind(n):currentMode();
+const rbSpecial=n=>!!(net6Device(n)||n.drawnSymbol||n.military||signatureOf(n));
+function rbBold(n){return !n.style?.normalWeight&&(!!n.style?.bold||depth(n)===0||['org','er'].includes(rbKind(n)));}
+function rbHeading(n){
+ const s=n.style||{};
+ return 'font-weight="'+(rbBold(n)?700:400)+'" font-style="'+(s.italic?'italic':'normal')+'" text-decoration="'+([s.underline?'underline':'',s.strike?'line-through':''].filter(Boolean).join(' ')||'none')+'"';
+}
+function rbPptTitle(n){const s=n.style||{};return {bold:rbBold(n),italic:s.italic,underline:s.underline,strike:s.strike};}
+function rbState(){
+ const nodes=selected.size>1?map.nodes.filter(n=>selected.has(n.id)):chosen()?[chosen()]:[],n=nodes[0];
+ const off=!n||!!v8Edge||!!v8PortNode||!!map.readonly||nodes.some(x=>v5NodeLocked(x)||rbSpecial(x));
+ const structured=nodes.some(x=>['org','er'].includes(rbKind(x))),min=structured?12:9,max=peopleOrgActive()?17:structured?24:60;
+ const lookup=(x,k)=>{
+  const s=x.style||{},kind=rbKind(x);
+  if(k==='bold')return rbBold(x);
+  if(k==='size')return Math.max(min,Math.min(max,s.size||(kind==='er'||kind==='org'?16:!depth(x)?21:depth(x)===1?16:14)));
+  if(k==='font')return s.font||'Arial';
+  if(k==='color'||k==='bg'){
+   if(s[k])return s[k];
+   if(peopleOrgActive())return k==='bg'?peopleOrgColor(x):readableInk(peopleOrgColor(x));
+   if(kind==='org'||kind==='er')return k==='bg'?color(x):theme().fg;
+   const paint=onBoard()?inKind(kind,()=>nodePaint(x)):nodePaint(x);
+   return k==='bg'?(paint.bg==='none'?theme().bg:paint.bg):paint.fg;
+  }
+  return !!s[k];
  };
- el.onclick=e=>choose(e.target.closest('[data-ribbon]'));
+ const read=k=>{
+  if(!n||rbSpecial(n))return '';
+  const value=lookup(n,k);
+  return nodes.length>1&&nodes.some(x=>lookup(x,k)!==value)?null:value;
+ };
+ return {nodes,n,off,min,max,read};
+}
+function rbApply(k,value){
+ const state=rbState(),{nodes,off,max,min,read}=state;
+ if(off)return;
+ if(k==='size'){if(value===''||!Number.isFinite(+value)){studioToolbar();return;}value=Math.max(min,Math.min(max,Math.round(+value)));}
+ else if(k==='font'){if(!rbFonts.includes(value))return;}
+ else if(k==='bg'||k==='color'){if(!/^#[a-f0-9]{6}$/i.test(value))return;}
+ else if(own(rbTextStyles,k))value=read(k)!==true;
+ else if(!['reset','brush','shape','diagramType'].includes(k))return;
+ const changed=change(k==='reset'?'Formatierung zurückgesetzt':k==='brush'?'Format übertragen':'Formatierung geändert',()=>{
+  for(const x of nodes){
+   if(k==='reset'){x.style={};continue;}
+   if(k==='brush'){x.style=clone(value);if(x.style.size)x.style.size=Math.max(min,Math.min(max,x.style.size));continue;}
+   if(k==='diagramType'){if(rbKind(x)==='flowchart')x.diagramType=value;continue;}
+   const style=x.style??={};style[k]=value;
+   if(k==='bold'){if(!value)style.normalWeight=true;else delete style.normalWeight;}
+   if(k==='bg'&&(peopleOrgActive()||!['org','er'].includes(rbKind(x))))style.color=readableInk(value);
+  }
+ });
+ if(changed&&sideKind==='style')stylePanel();
+}
+let rbBrush=null;
+function rbCancelBrush(){rbBrush=null;document.body.classList.remove('rb-painting');}
+function rbPickBrush(){
+ if(rbBrush){rbCancelBrush();studioToolbar();return;}
+ const s=rbState();if(s.off||s.nodes.length!==1)return;
+ const style=clone(s.n.style||{});
+ for(const key of ['size','font','bold','italic','underline','strike','bg','color'])style[key]=s.read(key);
+ style.normalWeight=!style.bold;
+ rbBrush=style;document.body.classList.add('rb-painting');studioToolbar();toast('Zielkarte anklicken, um das Format zu übertragen. Esc bricht ab.');
+}
+function rbFormatBox(s){
+ const inactive=s.off?' disabled':'',face=s.read('font'),size=s.read('size');
+ const btn=(k,label,body,disabled=false,pressed)=>'<button type="button" class="rb-mini" data-rb-format="'+k+'" title="'+label+'" aria-label="'+label+'" '+(pressed===undefined?'':'aria-pressed="'+(pressed===null?'mixed':!!pressed)+'"')+(disabled?' disabled':inactive)+'>'+body+'</button>';
+ const ink=(k,label)=>{
+  const c=s.read(k)||theme()[k==='bg'?'bg':'fg'];
+  return '<label class="rb-ink" title="'+label+'">'+rbIcon(k)+'<i style="background:'+esc(c)+'"></i><input aria-label="'+label+'" type="color" data-rb-field="'+k+'" value="'+esc(c)+'"'+inactive+'></label>';
+ };
+ return '<div class="rb-type"><div><select aria-label="Schriftart" title="Schriftart" data-rb-field="font"'+inactive+'>'+(!face?'<option value="" selected disabled>Schriftart</option>':'')+rbFonts.map(f=>'<option'+(f===face?' selected':'')+'>'+f+'</option>').join('')+'</select>'+
+ '<input data-rb-field="size" type="number" step="1" min="'+s.min+'" max="'+s.max+'" aria-label="Schriftgröße" title="Schriftgröße ('+s.min+'–'+s.max+')" placeholder="–" value="'+(size??'')+'"'+inactive+'>'+
+ btn('inc','Schrift vergrößern','A<sup>+</sup>',size>=s.max)+btn('dec','Schrift verkleinern','A<sup>−</sup>',!!size&&size<=s.min)+'</div><div>'+
+ Object.entries(rbTextStyles).map(([k,t],i)=>btn(k,t,'<span class="rb-'+k+'">'+['F','K','U','S'][i]+'</span>',false,s.read(k))).join('')+
+ '<span class="rb-break"></span>'+ink('color','Schriftfarbe')+ink('bg','Füllfarbe')+btn('reset','Formatierung zurücksetzen',rbIcon('reset'))+'</div></div>';
+}
+function rbQuick(op){
+ const s=rbState();
+ if(op==='brush')return rbPickBrush();
+ if(op==='inc'||op==='dec')return rbApply('size',(s.read('size')||s.n?.style?.size||16)+(op==='inc'?1:-1));
+ if(op.startsWith('align-'))return studioPreview(op.slice(6),'selection');
+ if(op.startsWith('theme-')){
+  const name=op.slice(6);if(own(THEMES,name)&&!map.readonly&&map.theme!==name){change('Design geändert',()=>{map.theme=name;});if(sideKind==='themes')themes();}return;
+ }
+ if(op.startsWith('paint-'))return rbApply('bg',op.slice(6));
+ if(op.startsWith('shape-'))return rbApply('shape',op.slice(6));
+ if(op.startsWith('flow-'))return rbApply('diagramType',op.slice(5));
+ if(op.startsWith('stencil-')){
+  const area=visibleArea();
+  return placeStencil(+op.slice(8),(area.x+area.w/2-view.x)/view.z,(area.y+area.h/2-view.y)/view.z,true);
+ }
+ if(op.startsWith('out-'))return doExport(op.slice(4));
+ rbApply(op);
+}
+
+// One editable grid per card. Data stays with the node through copies and changes of view.
+const ntLimit={rows:50,cols:12,chars:512};
+function ntClean(t){
+ if(!t||!Array.isArray(t.rows)||!t.rows.length||t.rows.length>ntLimit.rows)return null;
+ const cols=t.rows[0]?.length;
+ if(!cols||cols>ntLimit.cols||t.rows.some(r=>!Array.isArray(r)||r.length!==cols||r.some(v=>typeof v!=='string'||v.length>ntLimit.chars)))return null;
+ return {header:t.header!==false,rows:t.rows.map(r=>r.map(v=>v.replace(/\r\n?/g,'\n').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g,'')))};
+}
+const ntValidate=validate;
+validate=function(...args){
+ const doc=ntValidate(...args);
+ for(const n of doc.nodes)if(n.nodeTable!=null){
+  const clean=ntClean(n.nodeTable);if(!clean)throw Error('Ungültige Tabelle in „'+n.text+'“.');
+  n.nodeTable=clean;
+ }
+ return doc;
+};
+function ntReadTSV(text){
+ text=text.replace(/\r\n?/g,'\n').replace(/\n$/,'');
+ let rows=[[]],cell='',quoted=false;
+ for(let i=0;i<text.length;i++){
+  const c=text[i];
+  if(quoted){
+   if(c==='"'&&text[i+1]==='"'){cell+='"';i++;}
+   else if(c==='"'&&(i===text.length-1||'\n\t'.includes(text[i+1])))quoted=false;
+   else cell+=c;
+  }else if(c==='"'&&!cell){quoted=true;}
+  else if(c==='\t'||c==='\n'){rows.at(-1).push(cell);cell='';if(c==='\n')rows.push([]);}
+  else cell+=c;
+ }
+ if(quoted)throw Error('Die Anführungszeichen im kopierten Bereich sind unvollständig.');
+ rows.at(-1).push(cell);return rows;
+}
+function ntEdit(n=chosen(),r=0,c=0){
+ if(!n||selected.size!==1||!selected.has(n.id)||v8Edge||v8PortNode)return toast('Bitte genau einen Knoten auswählen.');
+ if(v9Locked(n))return toast('Dieser Knoten ist gesperrt.');
+ if(!finishCard())return;
+ finishInline(true);
+ const current=ntClean(n.nodeTable),doc=map;
+ const t=current?clone(current):{header:true,rows:[['',''],['',''],['','']]};
+ const tool=(op,title,label)=>'<button type="button" data-nt="'+op+'" title="'+title+'" aria-label="'+title+'">'+label+'</button>';
+ modal(current?'Tabelle bearbeiten':'Tabelle einfügen',
+  '<div id="ntEdit"><p class="nt-target">'+esc(n.text)+'</p><div class="nt-tools">'+
+  '<div>'+tool('row','Zeile unter der aktiven Zelle einfügen','＋ Zeile')+tool('delRow','Aktive Zeile löschen','− Zeile')+'</div>'+
+  '<div>'+tool('col','Spalte rechts neben der aktiven Zelle einfügen','＋ Spalte')+tool('delCol','Aktive Spalte löschen','− Spalte')+'</div>'+
+  '<label><input id="ntHeader" type="checkbox" '+(t.header?'checked':'')+'> Kopfzeile</label></div>'+
+  '<div id="ntScroll"></div><div class="nt-tools"><span id="ntSize" aria-live="polite"></span>'+
+  (current?tool('remove','Tabelle vom Knoten entfernen','Tabelle entfernen'):'')+'</div>'+
+  '<div class="nt-tip">Excel-Bereich in die erste Zielzelle einfügen. Tab wechselt die Spalte, Enter die Zeile. Umschalt + Enter fügt einen Zeilenumbruch ein.</div></div>',
+  ()=>{
+   if(map!==doc||nodeBy(n.id)!==n||v9Locked(n))throw Error('Der Knoten kann nicht mehr geändert werden.');
+   const clean=ntClean(t);if(!clean)throw Error('Bitte die Zellinhalte und die Tabellengröße prüfen.');
+   const changed=change('Tabelle bearbeitet',()=>{n.nodeTable=clean;});
+   if(changed)indexedDrawing(()=>{
+    const b=studioBox(n),collision=visible().some(x=>{if(x===n)return false;const a=studioBox(x);return Math.abs(b.x-a.x)<(b.w+a.w)/2&&Math.abs(b.y-a.y)<(b.h+a.h)/2;});
+    if(collision)setTimeout(()=>toast('Karten überlappen sich. Unter „Anordnen → Intelligent ausrichten“ kannst du die Abstände prüfen.'),40);
+   });
+  },current?'Übernehmen':'Einfügen');
+ const box=$('ntEdit'),scroll=$('ntScroll'),rows=t.rows,cols=()=>rows[0].length;
+ const button=key=>box.querySelector('[data-nt="'+key+'"]');
+ const cell=(y,x)=>scroll.querySelector('[data-nt-cell="'+y+'-'+x+'"]');
+ function highlight(){
+  const target=cell(r,c);
+  scroll.querySelector('.nt-active')?.classList.remove('nt-active');target?.closest('td')?.classList.add('nt-active');
+  $('ntSize').textContent=String.fromCharCode(65+c)+(r+1)+' · '+rows.length+' × '+cols();
+ }
+ function draw(){
+  r=Math.max(0,Math.min(r,rows.length-1));c=Math.max(0,Math.min(c,cols()-1));
+  scroll.innerHTML='<table aria-label="Tabelle für den Knoten"><thead><tr><th></th>'+rows[0].map((_,x)=>'<th scope="col">'+String.fromCharCode(65+x)+'</th>').join('')+'</tr></thead><tbody>'+
+   rows.map((row,y)=>'<tr><th scope="row">'+(y+1)+'</th>'+row.map((v,x)=>'<td><textarea rows="1" maxlength="'+ntLimit.chars+'" data-nt-cell="'+y+'-'+x+'" aria-label="Zelle '+String.fromCharCode(65+x)+(y+1)+'"></textarea></td>').join('')+'</tr>').join('')+'</tbody></table>';
+  scroll.querySelectorAll('textarea').forEach((el,i)=>{el.value=rows[Math.floor(i/cols())][i%cols()];el.rows=Math.min(4,el.value.split('\n').length);});
+  scroll.firstElementChild.style.minWidth=(cols()*125+38)+'px';scroll.classList.toggle('nt-head',t.header);
+  button('row').disabled=rows.length>=ntLimit.rows;button('col').disabled=cols()>=ntLimit.cols;
+  button('delRow').disabled=rows.length===1;button('delCol').disabled=cols()===1;
+  highlight();cell(r,c).focus();cell(r,c).select();
+ }
+ scroll.onfocusin=e=>{if(!e.target.dataset.ntCell)return;[r,c]=e.target.dataset.ntCell.split('-').map(Number);highlight();};
+ scroll.oninput=e=>{if(!e.target.dataset.ntCell)return;$('studioFormError')?.remove();const [y,x]=e.target.dataset.ntCell.split('-').map(Number);rows[y][x]=e.target.value;e.target.rows=Math.min(4,e.target.value.split('\n').length);};
+ scroll.onkeydown=e=>{
+  if(e.isComposing)return;
+  if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)){e.preventDefault();$('confirmModal').click();return;}
+  if(e.key!=='Enter'||e.shiftKey)return;
+  e.preventDefault();if(r+1<rows.length){cell(r+1,c).focus();cell(r,c).select();}
+  else if(rows.length<ntLimit.rows)button('row').click();
+ };
+ scroll.onpaste=e=>{
+  const text=e.clipboardData?.getData('text/plain');if(!text)return;
+  if(!/[\t\n\r]/.test(text)&&text.length<=ntLimit.chars-(e.target.value.length-(e.target.selectionEnd-e.target.selectionStart)))return;
+  e.preventDefault();
+  try{
+   if(text.length>310000)throw Error('Der kopierte Bereich ist zu groß.');
+   const data=ntReadTSV(text),width=data.reduce((m,row)=>Math.max(m,row.length),0);
+   if(r+data.length>ntLimit.rows||c+width>ntLimit.cols||data.some(row=>row.some(v=>v.length>ntLimit.chars)))throw Error('Maximal 50 Zeilen, 12 Spalten und 512 Zeichen pro Zelle. Der Bereich wurde nicht eingefügt.');
+   if(!r&&!c&&rows.every(row=>row.every(v=>!v)))rows.splice(0,rows.length,...data.map(()=>Array(width).fill('')));
+   while(rows.length<r+data.length)rows.push(Array(cols()).fill(''));
+   for(const row of rows)while(row.length<c+width)row.push('');
+   data.forEach((row,i)=>row.forEach((v,j)=>rows[r+i][c+j]=v));
+   $('studioFormError')?.remove();draw();
+  }catch(err){studioDialogError(err.message);}
+ };
+ $('ntHeader').onchange=e=>{t.header=e.target.checked;scroll.classList.toggle('nt-head',t.header);};
+ box.onclick=e=>{
+  const op=e.target.closest('[data-nt]')?.dataset.nt;if(!op)return;
+  if(op==='remove'){
+   if(!confirm('Tabelle mit allen Zellen aus diesem Knoten entfernen?'))return;
+   if(map===doc&&nodeBy(n.id)===n&&!v9Locked(n)&&change('Tabelle entfernt',()=>{delete n.nodeTable;}))$('modal').close();
+   return;
+  }
+  if(op==='row')rows.splice(++r,0,Array(cols()).fill(''));
+  if(op==='col'){c++;rows.forEach(row=>row.splice(c,0,''));}
+  if(op==='delRow')rows.splice(r,1);
+  if(op==='delCol')rows.forEach(row=>row.splice(c,1));
+  draw();
+ };
+ draw();
+}
+actions.table=()=>ntEdit();
+$('canvas').addEventListener('dblclick',e=>{
+ const target=e.target.closest?.('[data-nt-pos],.nt-grid');if(!target)return;
+ e.preventDefault();e.stopImmediatePropagation();
+ const node=target.closest('[data-node]');if(!node)return;select(node.dataset.node);
+ const [r,c]=(target.dataset.ntPos||'0-0').split('-').map(Number);ntEdit(nodeBy(node.dataset.node),r,c);
+},true);
+const ntCache=new WeakMap();
+function ntMeasure(t,base){
+ const k=base.resizeScale||1,w=base.w/k;
+ const cached=ntCache.get(t);if(cached&&cached.w===w&&cached.k===k)return cached;
+ const cols=t.rows[0].length,ws=Array(cols).fill(68);
+ const font=head=>(head?'bold ':'')+'12px Arial';
+ t.rows.forEach((row,y)=>{
+  ctx.font=font(y===0&&t.header);
+  row.forEach((v,x)=>{for(const line of v.split('\n'))ws[x]=Math.max(ws[x],Math.min(190,Math.ceil(ctx.measureText(line).width)+19));});
+ });
+ const extra=Math.max(0,w-ws.reduce((p,x)=>p+x,0))/cols;
+ for(let i=0;i<cols;i++)ws[i]+=extra;
+ const rows=t.rows.map((row,y)=>{
+  const head=y===0&&t.header;
+  const cells=row.map((v,x)=>shortLines(v,ws[x]-17,font(head)));
+  return {head,cells,h:Math.max(...cells.map(a=>a.length),1)*16+10};
+ });
+ const grid={k,w,ws,rows,width:ws.reduce((a,b)=>a+b,0),height:rows.reduce((a,b)=>a+b.h,0)};
+ ntCache.set(t,grid);return grid;
+}
+const ntBaseMetrics=metrics;
+let ntPaint=null;
+function ntCard(n,fn){const old=ntPaint;ntPaint=n;try{return fn();}finally{ntPaint=old;}}
+metrics=function(n){
+ const base=ntBaseMetrics(n);if(ntPaint===n||!n?.nodeTable||resizeDesignNode===n)return base;
+ const g=ntMeasure(n.nodeTable,base);
+ return {...base,ntBase:base,ntGrid:g,w:g.width*g.k,h:base.h+g.height*g.k+4*g.k};
+};
+const ntPorts=net6Positions;
+net6Positions=function(n,m=metrics(n)){
+ if(!m.ntBase)return ntPorts(n,m);
+ return ntPorts(n,m.ntBase).map(p=>({...p,x:p.x+(m.w-m.ntBase.w)/2}));
+};
+function ntPaintRow(n,row,y){
+ const accent=n.style?.bg||theme().colors[0];
+ return row.head?[accent,readableInk(accent)]:[y%2?'#ffffff':'#f0f3ed','#233028'];
+}
+function ntSVG(n,g,live=false){
+ let y=0,svg='';
+ for(const [i,row] of g.rows.entries()){
+  let x=0;const [bg,ink]=ntPaintRow(n,row,i);
+  for(const [j,lines] of row.cells.entries()){
+   svg+='<g'+(live?' data-nt-pos="'+i+'-'+j+'"':'')+'><rect x="'+x+'" y="'+y+'" width="'+g.ws[j]+'" height="'+row.h+'" stroke="#b6c0b1" stroke-width="0.8" fill="'+esc(bg)+'"/>'+
+   '<text fill="'+esc(ink)+'" font-size="12" font-family="Arial" font-weight="'+(row.head?700:400)+'" xml:space="preserve">'+lines.map((l,z)=>'<tspan x="'+(x+7)+'" y="'+(y+17+z*16)+'">'+xmlText(l)+'</tspan>').join('')+'</text></g>';
+   x+=g.ws[j];
+  }
+  y+=row.h;
+ }
+ return svg;
+}
+const ntMarkup=nodeMarkup,ntTemplate=document.createElement('template');
+nodeMarkup=function(n){
+ if(!n.nodeTable)return ntMarkup(n);
+ const m=metrics(n),base=m.ntBase,g=m.ntGrid;
+ ntTemplate.innerHTML=ntCard(n,()=>ntMarkup(n));
+ const el=ntTemplate.content.firstElementChild,inner=document.createElement('div');
+ inner.className='nt-art';Object.assign(inner.style,{top:'0px',left:(m.w-base.w)/2+'px',width:base.w+'px',height:base.h+'px',padding:el.style.padding||'0'});
+ inner.append(...el.childNodes);el.append(inner);
+ Object.assign(el.style,{left:(n.x-m.w/2)+'px',top:(n.y-m.h/2)+'px',width:m.w+'px',height:m.h+'px',padding:'0'});
+ el.classList.add('nt-card');
+ el.insertAdjacentHTML('beforeend','<div class="nt-grid" title="Tabelle bearbeiten · Doppelklick" style="height:'+g.height*g.k+'px"><svg aria-label="Tabelle · '+g.rows.length+' Zeilen, '+g.ws.length+' Spalten" width="'+m.w+'" height="'+g.height*g.k+'" viewBox="0 0 '+g.width+' '+g.height+'">'+ntSVG(n,g,true)+'</svg><span>'+g.rows.length+' × '+g.ws.length+'</span></div>');
+ return el.outerHTML;
+};
+function ntExport(n){
+ const paint=()=>{const m=metrics(n);return advanced()?advancedCardSVG(n,n.x-m.w/2,n.y-m.h/2,m):ordinarySVG(n);};
+ if(!n.nodeTable)return paint();
+ const m=metrics(n),g=m.ntGrid;
+ return '<g transform="translate(0 '+((m.ntBase.h-m.h)/2)+')">'+ntCard(n,paint)+'</g><g transform="translate('+(n.x-m.w/2)+' '+(n.y+m.h/2-g.height*g.k)+') scale('+g.k+')">'+ntSVG(n,g)+'</g>';
+}
+function ntWord(t){
+ const cols=t.rows[0].length;
+ const borders=['top','left','bottom','right','insideH','insideV'].map(k=>'<w:'+k+' w:val="single" w:sz="4" w:color="BCC6B7"/>').join('');
+ return '<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblBorders>'+borders+'</w:tblBorders></w:tblPr><w:tblGrid>'+('<w:gridCol w:w="'+Math.floor(8800/cols)+'"/>').repeat(cols)+'</w:tblGrid>'+t.rows.map((row,y)=>'<w:tr>'+row.map(v=>'<w:tc><w:tcPr><w:tcW w:w="'+Math.floor(5000/cols)+'" w:type="pct"/>'+(t.header&&!y?'<w:shd w:fill="E1E9DD"/>':'')+'</w:tcPr>'+v.split('\n').map(l=>'<w:p><w:r><w:rPr>'+(t.header&&!y?'<w:b/>':'')+'</w:rPr><w:t xml:space="preserve">'+xmlText(l)+'</w:t></w:r></w:p>').join('')+'</w:tc>').join('')+'</w:tr>').join('')+'</w:tbl>';
+}
+
+rbArt.table=['M2 3h20v18H2z M2 9h20M2 15h20M9 9v12m6-12v12','M3 6h18','#437d90'];
+Object.assign(studioHints,{
+ table:'Tabelle am ausgewählten Knoten einfügen oder bearbeiten · Excel-Bereiche einfügen',
+ paste:'Kopierte Elemente einfügen (Strg oder ⌘ + V)',copy:'Auswahl kopieren (Strg oder ⌘ + C)',cut:'Auswahl ausschneiden (Strg oder ⌘ + X)',
+ image:'Bild an der ausgewählten Karte einfügen',attach:'Datei an die Auswahl anhängen',details:'Links, Anhänge und Kommentare bearbeiten',
+ style:'Alle Einstellungen für Schrift, Farben und Form',edit:'Auswahl bearbeiten (F2)',zoomIn:'Vergrößern',zoomOut:'Verkleinern',
+ slides:'Bearbeitbare PowerPoint-Präsentation exportieren',task:'Eine Aufgabe für das ausgewählte Element anlegen',
+ selectionToggle:'Mit der Maus einen Auswahlrahmen ziehen',more:'Alle Werkzeuge durchsuchen',new:'Neues Diagramm aus einer Vorlage erstellen',
+ undo:'Rückgängig (Strg oder ⌘ + Z)',redo:'Wiederholen (Strg oder ⌘ + Y)',left:'Bibliothek ein- oder ausblenden',right:'Eigenschaften ein- oder ausblenden'
+});
+function rbButton(action,label,kind='large',opts={}){
+ const op=opts.op,disabled=opts.off??(!op&&studioDisabled(action));
+ if(!op&&action==='edit'&&(v8Edge||v8PortNode))action=v8Edge?'edgeEdit':'portEdit';
+ const attr=op?'data-rb-format="'+esc(op)+'"':'data-v8="'+action+'"';
+ const name=label.replaceAll('|',' '),hint=opts.title||(op?name:studioHints[action])||name;
+ const text=kind==='mini'?'':'<span class="rb-text">'+esc(label).replaceAll('|','<br>')+'</span>';
+ return '<button type="button" class="rb-cmd rb-'+kind+'" '+attr+' title="'+esc(hint)+'" aria-label="'+esc(name)+'"'+(disabled?' disabled':'')+(opts.pressed==null?'':' aria-pressed="'+!!opts.pressed+'"')+'>'+rbIcon(action)+text+'</button>';
+}
+function rbBuild(area,profile){
+ const s=rbState(),board=onBoard(),er=erMode(),n=s.n,pro=v8Mode==='pro',ro=!!map.readonly;
+ const big=rbButton,small=(a,t,o)=>rbButton(a,t,'small',o),mini=(a,t,op,off)=>rbButton(a,t,'mini',{op,off});
+ const stack=(...rows)=>'<div class="rb-stack">'+rows.join('')+'</div>';
+ let count=0;
+ const group=(name,icon,priority,...items)=>{
+  const body=items.join('');if(!body)return '';
+  const id='rbBlock'+(++count);
+  return '<section class="rb-group" data-priority="'+priority+'" role="group" aria-label="'+esc(name)+'">'+
+   '<button class="rb-switch" type="button" title="'+esc(name)+' öffnen" aria-expanded="false" aria-controls="'+id+'">'+rbIcon(icon)+'<span>'+esc(name)+'</span>'+rbIcon('down')+'</button>'+
+   '<div class="rb-body" id="'+id+'">'+body+'</div><div class="rb-caption">'+esc(name)+'</div></section>';
+ };
+ const named=([a,label])=>[a,({military:'MilSymGen',milLibraries:'Bibliotheken',dashLibrary:'Eigene Symbole',setParent:'Überordnung',alignment:'Ausrichten',arrangement:'Form & Text',edit:'Bearbeiten',ports:'Schnittstellen'})[a]||label.replace(/^[＋✎]\s*/,'')];
+ const tools=profile.tools.map(named);
+ const context=()=>{
+  const [main,...rest]=tools;
+  const more=rest.filter(([a])=>!['alignment','edit','milLibraries'].includes(a));
+  const lead=big(...main)+(area==='tactical'?big('milLibraries','Bibliotheken'):'');
+  if(more.length<3)more.push(['edit','Bearbeiten']);
+  return group(({tactical:'Taktische Zeichen',org:'Stellen',hierarchy:'Hierarchie',technical:'Netzwerk',er:'Datenmodell',system:'Bauteile',operations:'Signaturen',free:'Bausteine',flowchart:'Ablauf'})[area]||'Mindmap',main[0],95,
+    lead,stack(...more.slice(0,3).map(([a,t])=>small(a,t))),...more.slice(3).map(([a,t])=>big(a,t)));
+ };
+ const selection=()=>stack(small('selectionToggle',selectionTool?'Auswahl beenden':'Auswählen',{pressed:selectionTool}),small('selectAllNodes','Alle auswählen'),small('delete','Löschen'));
+ const type=()=>group('Schriftart','color',85,rbFormatBox(s));
+ const clip=()=>group('Zwischenablage','paste',55,big('paste','Einfügen'),stack(small('cut','Ausschneiden'),small('copy','Kopieren'),small('brush','Format übertragen',{op:'brush',off:!rbBrush&&(s.off||selected.size!==1),pressed:!!rbBrush,title:'Format der Auswahl auf eine andere Karte übertragen'})));
+ const shapes=()=>{
+  const flow=stencilGroups['Flussdiagramm'];
+  if(board)return '<div class="rb-matrix">'+[...stencilGroups['Grundformen'],...flow].map((d,i)=>mini(['child','pattern','team','table'][i]||d[2],d[1]+' einfügen','stencil-'+boardTemplates.indexOf(d),ro||!currentLayer())).join('')+'</div>';
+  if(currentMode()==='flowchart')return '<div class="rb-matrix rb-pair">'+flow.map(d=>mini(d[2],d[1],'flow-'+d[2],s.off)).join('')+'</div>';
+  if(currentMode()==='mindmap')return stack(...[['square','Rechteck','process'],['round','Abgerundet','new'],['pill','Oval','terminator']].map(([v,t,i])=>small(i,t,{op:'shape-'+v,off:s.off,pressed:!!n&&(n.style?.shape||'round')===v})));
+  return '';
+ };
+ const symbolGroup=()=>group('Symbole','military',72,big('military','MilSymGen'),big('milLibraries','Bibliotheken'),big('dashLibrary','Eigene|Symbole'),big('signatures','IT-Signaturen'));
+ const undoGroup=()=>group('Verlauf','history',20,stack(small('undo','Rückgängig'),small('redo','Wiederholen'),small('history','Verlauf')));
+ const fileGroup=()=>group('Sichern','save',30,big('save','Speichern'),big('saveTabs','Alle Tabs|sichern'));
+ const printGroup=()=>group('Ausgabe','export',44,big('slides','PowerPoint'),big('export','Alle Formate'),big('print','Drucken'));
+ const nodeTable=()=>big('table',n?.nodeTable?'Tabelle|bearbeiten':'Tabelle','large',{title:s.nodes.length!==1?'Wähle zuerst genau einen Knoten aus':studioHints.table});
+ switch(studioTab){
+ case 'file':return group('Diagramme','new',98,big('new','Neues|Diagramm'),big('open','Öffnen'),big('library','Meine|Diagramme'),stack(small('rename','Umbenennen'),small('draftImport','Aus Notizen'),small('trash','Papierkorb')))+fileGroup()+printGroup()+
+   group('Zusammenarbeit','team',66,big('team','Teamordner'),big('share','Weitergeben'))+group('Unterstützung','help',22,big('help','Anleitung'),big('assistant','KI-Textaustausch'));
+ case 'home':return clip()+context()+type()+
+   group('Gestaltung','style',48,big('style','Format'),shapes(),stack(small('themes','Design'),small('alignment','Ausrichten'),small('pins','Fixieren')))+
+   group('Bearbeiten','edit',32,...(!tools.some(([a])=>a==='edit')||tools.filter(([a])=>!['edit','alignment','milLibraries'].includes(a)).length>=4?[big('edit','Bearbeiten')]:[]),selection())+
+   group('Ergänzen','table',28,nodeTable(),stack(small('task','Neue Aufgabe'),small('details','Details'),small('image','Bild')))+undoGroup()+
+   group('Schnellzugriff','save',12,big('save','Speichern'),big('svg','SVG'),pro?big('slides','PowerPoint'):'');
+ case 'insert':return group('Diagramme','fromDiagram',88,big('new','Neues|Diagramm'),big('fromDiagram','Aus|Diagramm'),big('draftImport','Aus|Notizen'))+
+   group('Tabellen','table',100,nodeTable())+
+   group('Bilder & Dateien','image',36,big('image','Bild'),big('attach','Anhang'),big('details','Link oder|Kommentar'))+
+   group(board?'Formen':'Elemente',tools[0][0],70,board?big('catalog','Formen'):big(...tools[0]),board?shapes():stack(...tools.slice(1).filter(([a])=>!['edit','alignment'].includes(a)).map(([a,t])=>small(a,t))))+
+   symbolGroup()+group('Inhalte','task',24,big('task','Neue|Aufgabe'),big('emoji','Emoji'))+
+   group('Zwischenablage','paste',16,big('paste','Einfügen'),stack(small('copy','Kopieren'),small('cut','Ausschneiden')));
+ case 'design':{
+  const themes=['Oliv','Klassisch','Ozean','Wald','Sunset','Dunkel'].map(name=>{
+   const t=THEMES[name];return '<button type="button" class="rb-theme" data-rb-format="theme-'+name+'" aria-pressed="'+(map.theme===name)+'" title="Design '+name+' anwenden" '+(ro?'disabled':'')+'><span style="background:'+t.bg+';color:'+t.fg+'">Aa<i>'+t.colors.slice(0,4).map(c=>'<b style="background:'+c+'"></b>').join('')+'</i></span>'+name+'</button>';
+  });
+  const colors=['#556b49','#799265','#336498','#387677','#735b87','#8b3245','#bb5632','#9a7958','#425367','#222222','#dddddd','#ffffff'];
+  return group('Designs','themes',96,...themes.slice(0,3),big('themes','Alle|Designs'))+
+   group('Varianten','themes',15,...themes.slice(3))+group('Knotenfarben','bg',82,'<div class="rb-swatches">'+colors.map((c,i)=>'<button type="button" data-rb-format="paint-'+c+'" title="'+['Oliv','Grün','Blau','Petrol','Violett','Bordeaux','Terrakotta','Sand','Schiefer','Schwarz','Hellgrau','Weiß'][i]+'" aria-pressed="'+(s.n?.style?.bg===c)+'" '+(s.off?'disabled':'')+'><i style="background:'+c+'"></i></button>').join('')+'</div>')+type()+
+   group('Knoten','style',65,big('style','Format'),shapes(),!er?big('arrangement','Form und|Verbindung'):'');
+ }
+ case 'arrange':{
+  const align=keys=>'<div class="rb-matrix '+(keys.length===6?'rb-six':'rb-pair')+'">'+keys.map(k=>mini('a'+k,studioOperations[k]+' · Vorschau','align-'+k,ro||selected.size<(k.startsWith('space')?3:2))).join('')+'</div>';
+  return group('Anordnung','layout',100,big('layout','Intelligent|ausrichten'),big('alignment','Ausrichten|und Größe'))+
+   group('Kanten & Mitte','alignment',88,align(['left','centerX','right','top','centerY','bottom']))+
+   group('Abstand & Größe','aspaceX',64,align(['spaceX','spaceY','width','height']))+
+   group('Auswahl','selectionToggle',53,selection(),big('pins','Fixieren'))+
+   (!er?group('Struktur','pattern',45,big('pattern','Unterstellung'),big('setParent','Überordnung'),big('routes','Linien|optimieren')):'')+
+   (board?group('Gruppen','group',60,big('group','Gruppieren'),big('ungroup','Gruppe|auflösen'),big('layers','Ebenen')):'')+
+   group('Gesamtes Diagramm','rebuild',13,big('rebuild','Neu aufbauen'))+undoGroup();
+ }
+ case 'view':return group('Zoom','zoomIn',100,big('fit','Einpassen'),big('zoomIn','Vergrößern'),big('zoomOut','Verkleinern'))+
+   group('Darstellung','zoomDetail',89,big('zoomDetail','Details nach|Zoom'),big('themes','Design'),board?big('layers','Ebenen')+big('netView','Netzwerk'):'')+
+   group('Fenster','left',60,big('left','Bibliothek','large',{off:false,pressed:v8Left}),big('right','Eigenschaften','large',{off:false,pressed:v8Right&&$('sidebar').classList.contains('hidden')}))+
+   undoGroup()+group('Hilfe','help',20,big('help','Anleitung'));
+ case 'output':return group('Präsentation','slides',100,big('slides','PowerPoint'),big('slides','Alle Tabs|als PPTX','large',{op:'out-pptxAll',title:'Alle offenen Diagramme als bearbeitbare Präsentation'}))+
+   group('Grafiken','svg',80,big('svg','SVG'),big('png','PNG','large',{op:'out-png'}),big('pdf','PDF','large',{op:'out-pdf'}))+
+   group('Dokumente','docx',73,big('docx','Word','large',{op:'out-docx'}),big('print','Drucken'),big('export','Alle Formate'))+fileGroup()+
+   group('Weitergeben','share',45,big('share','Weitergeben'),big('team','Teamordner'),board?big('cables','Kabel als CSV'):'');
+ }
+}
+
+let studioTab='home',studioRibbonDoc='';
+const studioTabLabels={file:'Datei',home:'Start',insert:'Einfügen',design:'Entwurf',arrange:'Anordnen',view:'Ansicht',output:'Ausgabe'};
+let rbFolded=false;
+function rbFold(state,save=true){
+ rbFolded=state;
+ document.body.classList.toggle('rb-folded',state);
+ const el=$('rbFold');
+ el.setAttribute('aria-expanded',String(!state));el.title=(state?'Menüband einblenden':'Menüband minimieren')+' (Strg + F1)';
+ el.setAttribute('aria-label',el.title);el.innerHTML=rbIcon(state?'down':'up');
+ if(save)try{localStorage.setItem('mindmap.ribbon.folded',state?'1':'0');}catch{}
+ rbClose();studioFitTools();
+ if(!homeScreen&&map&&save){const target=chosen();if(!state&&target)ensureVisible(target);spaceUpdate();}
+}
+function rbClose(restore=false){
+ const el=$('rbTrack')?.querySelector('.rb-pop');if(!el)return;
+ const b=el.querySelector('.rb-switch'),box=el.querySelector('.rb-body');
+ if(box.hasAttribute('popover')){if(box.matches(':popover-open'))box.hidePopover();box.removeAttribute('popover');}
+ el.classList.remove('rb-pop');b.setAttribute('aria-expanded','false');
+ if(restore)b.focus({preventScroll:true});
+}
+function rbPopup(b,focus=true){
+ const group=b.closest('.rb-group'),was=group.classList.contains('rb-pop');rbClose();
+ if(was)return;
+ group.classList.add('rb-pop');b.setAttribute('aria-expanded','true');
+ const rect=b.getBoundingClientRect(),box=group.querySelector('.rb-body');
+ if(box.showPopover){box.setAttribute('popover','manual');box.showPopover();}
+ group._origin=$('rbTrack').scrollLeft;
+ box.style.left=Math.max(6,Math.min(innerWidth-box.offsetWidth-6,rect.left))+'px';
+ box.style.top=Math.max(5,Math.min(rect.bottom+3,innerHeight-box.offsetHeight-8))+'px';
+ if(focus)box.querySelector('button:not(:disabled),input:not(:disabled),select:not(:disabled)')?.focus({preventScroll:true});
+}
+function rbArrows(){
+ const track=$('rbTrack');
+ $('rbPrev').disabled=track.scrollLeft<1;
+ $('rbNext').disabled=track.scrollWidth-track.clientWidth-track.scrollLeft<2;
+}
+function studioFitTools(){
+ const rail=$('rbRail'),track=$('rbTrack');if(!rail||!rail.clientWidth||homeScreen||rbFolded)return;
+ const key=[rail.clientWidth,innerHeight,studioTab].join('-');if(track._sizeKey===key)return;
+ track._sizeKey=key;rbClose();rail.classList.remove('rb-scroll');
+ const groups=[...track.querySelectorAll('.rb-group')];groups.forEach(g=>g.classList.remove('rb-tight'));
+ const width=track.clientWidth;
+ const sizes=groups.map(g=>g.getBoundingClientRect().width);
+ let total=sizes.reduce((u,v)=>u+v,0);
+ if(total>width){
+  const pool=groups.map((g,i)=>({g,i})).sort((a,b)=>a.g.dataset.priority-b.g.dataset.priority);
+  for(const {g,i} of pool){
+   if(total<=width)break;
+   if(g.querySelector('.rb-body').childElementCount===1&&g.querySelector('.rb-body > button.rb-large'))continue;
+   if(g.dataset.priority>=95&&sizes[i]<width-52&&width>850)continue;
+   g.classList.add('rb-tight');const delta=sizes[i]-g.offsetWidth;
+   if(delta<12)g.classList.remove('rb-tight');else total-=delta;
+  }
+ }
+ rail.classList.toggle('rb-scroll',track.scrollWidth>width+1);rbArrows();
+ const active=document.activeElement;
+ if(track.contains(active)&&active.closest('.rb-tight .rb-body'))active.closest('.rb-group').querySelector('.rb-switch').focus({preventScroll:true});
+}
+function studioRibbonInit(){
+ const el=$('studioTabs'),bar=$('v8MainTools'),top=$('v8Toolbar');
+ if(!el)return;
+ el.setAttribute('role','tablist');
+ el.innerHTML=Object.entries(studioTabLabels).map(([id,t])=>'<button type="button" id="rbTab-'+id+'" role="tab" aria-controls="rbTrack" data-ribbon="'+id+'">'+t+'</button>').join('');
+ el.insertAdjacentHTML('afterend','<select id="rbTabSelect" aria-label="Menüband auswählen">'+Object.entries(studioTabLabels).map(([k,t])=>'<option value="'+k+'">'+t+'</option>').join('')+'</select>');
+ bar.innerHTML='<div id="rbQuick">'+rbButton('tasks','Aufgaben','quick')+rbButton('more','Suchen','quick',{title:'Befehle und Werkzeuge suchen'})+'</div>'+
+ '<div id="rbRail"><button type="button" class="rb-scroll-btn" id="rbPrev" aria-label="Vorherige Werkzeuge" title="Vorherige Werkzeuge">'+rbIcon('back')+'</button><div id="rbTrack" role="tabpanel"></div><button type="button" class="rb-scroll-btn" id="rbNext" aria-label="Weitere Werkzeuge" title="Weitere Werkzeuge">'+rbIcon('forward')+'</button></div>';
+ const track=$('rbTrack');
+ const choose=id=>{
+  if(!own(studioTabLabels,id)||!finishCard())return;
+  finishInline(true);rbCancelBrush();rbClose();studioTab=id;studioToolbar();
+  if(rbFolded)rbFold(false);
+  const target=$('rbTab-'+id);if(target.offsetWidth)target.focus({preventScroll:true});
+ };
+ el.onclick=e=>{const b=e.target.closest('[data-ribbon]');if(b)choose(b.dataset.ribbon);};
+ el.ondblclick=()=>rbFold(true);
+ $('rbTabSelect').onchange=e=>choose(e.target.value);
  el.onkeydown=e=>{
   if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
-  e.preventDefault();const list=[...el.querySelectorAll('button')],i=list.indexOf(e.target);
-  choose(list[e.key==='Home'?0:e.key==='End'?list.length-1:(i+list.length+(e.key==='ArrowRight'?1:-1))%list.length]);
+  e.preventDefault();const ids=Object.keys(studioTabLabels),i=ids.indexOf(studioTab);
+  choose(ids[e.key==='Home'?0:e.key==='End'?ids.length-1:(i+ids.length+(e.key==='ArrowRight'?1:-1))%ids.length]);
  };
- for(const [id,icon,label] of [['left','▤','Bibliothek'],['right','☷','Eigenschaften']]){
-  const btn=$('v8Toolbar').querySelector('[data-v8="'+id+'"]');
-  if(btn){btn.setAttribute('aria-label',label);btn.innerHTML='<span aria-hidden="true">'+icon+'</span> <span class="st-caption">'+label+'</span>';}
+ for(const [id,label] of [['left','Bibliothek'],['right','Eigenschaften']]){
+  const btn=top.querySelector('.v8-view-tools [data-v8="'+id+'"]');
+  btn.title=studioHints[id];btn.setAttribute('aria-label',label);btn.innerHTML=rbIcon(id)+'<span class="st-caption">'+label+'</span>';
  }
+ top.querySelector('.v8-view-tools').insertAdjacentHTML('beforeend','<button type="button" id="rbFold" aria-controls="rbRail"></button>');
+ try{rbFolded=localStorage.getItem('mindmap.ribbon.folded')==='1';}catch{}
+ rbFold(rbFolded,false);
+ $('rbFold').onclick=()=>rbFold(!rbFolded);
+ for(const id of ['rbPrev','rbNext'])$(id).onclick=()=>{rbClose();track.scrollLeft+=(id==='rbNext'?1:-1)*Math.max(75,track.clientWidth-90);rbArrows();};
+ track.onscroll=()=>{const group=track.querySelector('.rb-pop');if(group&&Math.abs(group._origin-track.scrollLeft)>4)rbClose();rbArrows();};
+ track.addEventListener('wheel',e=>{
+  if(e.ctrlKey||Math.abs(e.deltaX)>=Math.abs(e.deltaY)||track.scrollWidth<=track.clientWidth)return;
+  track.scrollLeft+=e.deltaY;e.preventDefault();
+ },{passive:false});
+ const validateEdit=e=>{if(!finishCard()){e.stopImmediatePropagation();e.preventDefault();return false;}finishInline(true);return true;};
  $('v8Workspace').addEventListener('click',e=>{
-  if(!e.target.closest?.('[data-v8]'))return;
-  if(!finishCard()){e.stopImmediatePropagation();e.preventDefault();return;}
-  finishInline(true);
+  const target=e.target.closest?.('[data-v8],[data-rb-format]');if(!target||target.disabled)return;
+  if(!validateEdit(e))return;
+  if(target.dataset.rbFormat!=='brush')rbCancelBrush();
+  if(target.closest('.rb-pop')&&!target.hasAttribute('data-rb-format'))rbClose(true);
+  if(target.hasAttribute('data-rb-format'))rbQuick(target.dataset.rbFormat);
  },true);
+ track.addEventListener('change',e=>{
+  const field=e.target.dataset.rbField;if(!field||!validateEdit(e))return;
+  const val=e.target.value;rbCancelBrush();rbApply(field,val);
+  if(field==='size'&&e.target.isConnected)e.target.value=rbState().read('size')??'';
+ });
+ track.addEventListener('keydown',e=>{
+  if(e.target.dataset.rbField==='size'&&e.key==='Enter'){e.preventDefault();e.target.blur();}
+  if(e.target.matches('.rb-switch')&&e.key==='ArrowDown'){e.preventDefault();rbPopup(e.target);}
+ });
+ track.addEventListener('click',e=>{const b=e.target.closest('.rb-switch');if(b)rbPopup(b);});
+ for(const type of ['pointerdown','focusin'])document.addEventListener(type,e=>{
+  if(!e.target.closest?.('.rb-pop')&&(type==='pointerdown'||e.target!==document.body))rbClose();
+ },true);
+ document.addEventListener('keydown',e=>{
+  if(homeScreen||studioGenOverlay||$('modal').open||$('draftImport').open)return;
+  if(e.key==='Escape'&&(rbBrush||track.querySelector('.rb-pop'))){e.preventDefault();e.stopImmediatePropagation();rbCancelBrush();rbClose(true);studioToolbar();return;}
+  if(e.key==='F1'&&(e.ctrlKey||e.metaKey)){e.preventDefault();rbFold(!rbFolded);}
+ },true);
+ $('canvas').addEventListener('pointerdown',e=>{
+  if(!rbBrush||e.button!==0)return;
+  const node=e.target.closest?.('[data-node]'),style=rbBrush;rbCancelBrush();
+  if(!node){studioToolbar();return;}
+  e.preventDefault();e.stopImmediatePropagation();
+  select(node.dataset.node);if(rbState().off)return toast('Diese Auswahl unterstützt keine Textformatierung.');
+  rbApply('brush',style);
+ },true);
+ if(window.ResizeObserver)new ResizeObserver(studioFitTools).observe($('rbRail'));
+ document.fonts?.ready?.then(()=>{track._sizeKey='';studioFitTools();});
 }
 function studioToolbar(){
- const bar=$('v8MainTools'),area=spaceArea(),profile=spaceProfiles[area]||spaceProfiles.mindmap;
- if(!bar||!map)return;
- if(studioRibbonDoc!==map.id){studioRibbonDoc=map.id;studioTab='home';}
+ const bar=$('v8MainTools'),track=$('rbTrack');if(!track||!map)return;
+ if(studioRibbonDoc!==map.id){studioRibbonDoc=map.id;studioTab='home';rbCancelBrush();}
  for(const btn of $('studioTabs').querySelectorAll('[data-ribbon]')){
-  const active=btn.dataset.ribbon===studioTab;btn.setAttribute('aria-pressed',String(active));btn.tabIndex=active?0:-1;
+  const active=btn.dataset.ribbon===studioTab;btn.setAttribute('aria-selected',String(active));btn.tabIndex=active?0:-1;
  }
- const board=onBoard(),er=erMode(),pro=v8Mode==='pro';
- const sets={
-  home:[profile.tools,[['style','Format'],['undo','↶'],['redo','↷'],['save','Speichern'],['svg','SVG']]],
-  insert:[[['fromDiagram','Aus Diagramm'],['paste','Einsetzen'],['copy','Kopieren'],['cut','Ausschneiden']],
-   [board?['catalog','Formen']:profile.tools[0],['image','Bild'],['signatures','IT-Signaturen'],['dashLibrary','Symbole'],['milLibraries','MilSymGen-Bibliotheken'],['military','MilSymGen']]],
-  arrange:[[['layout','Intelligent ausrichten'],['alignment','Ausrichten & Größe'],['pins','Fixieren'],!er&&['pattern','Unterstellung'],!er&&['routes','Linien']],
-   [['selectionToggle',selectionTool?'Auswahl beenden':'Mehrfachauswahl'],board&&['group','Gruppieren'],board&&['ungroup','Gruppe auflösen'],['rebuild','Neu aufbauen']]],
-  view:[[['zoomDetail','Details nach Zoom'],['fit','Einpassen'],['zoomOut','−'],['zoomIn','+']],
-   [['themes','Design'],board&&['layers','Ebenen'],board&&['netView','Netzwerk'],['history','Verlauf'],['help','Hilfe']]],
-  output:[[['slides','PowerPoint'],['svg','SVG'],['export','Alle Formate'],['print','Drucken']],
-   [['save','Speichern'],['saveTabs','Alle Tabs sichern'],['share','Weitergeben'],board&&['cables','Kabel als CSV']]]
- };
- const seen=new Set(),sections=sets[studioTab];
- if(studioTab==='home'&&pro)sections[1].unshift(['copy','Kopieren'],['paste','Einsetzen']);
- sections.push([['tasks','☑ Aufgaben'],['more','Mehr ▾']]);
- const html=sections.map(rows=>rows.filter(Boolean).flatMap(([a,t])=>{
-  if(seen.has(a))return [];seen.add(a);
-  const title=({zoomIn:'Vergrößern',zoomOut:'Verkleinern',style:'Schrift, Füllung und Farben rechts bearbeiten'})[a];
-  if(title)studioHints[a]=title;
-  let markup=spaceButton(a,a==='alignment'&&t==='Anordnen'?'Ausrichten':t);
-
-  if(a==='zoomIn'||a==='zoomOut')markup=markup.replace(/aria-label="[^"]*"/,'aria-label="'+title+'"');
-  return [markup];
- }).join('').replace('<button ','<button class="st-start" ')).join('');
+ $('rbTabSelect').value=studioTab;
+ const area=spaceArea(),html=rbBuild(area,spaceProfiles[area]||spaceProfiles.mindmap);
  if(bar._contents!==html){
-  const prev=bar.contains(document.activeElement)?document.activeElement?.dataset?.v8:null;
-  bar.innerHTML=html;bar._contents=html;bar._sizeKey='';
-  bar.setAttribute('aria-label',studioTabLabels[studioTab]+' · Werkzeuge');
-  if(prev)bar.querySelector('[data-v8="'+prev+'"]')?.focus({preventScroll:true});
- }
- studioFitTools();
+  const active=document.activeElement,within=track.contains(active),same=track.dataset.tab===studioTab;
+  const attr=within&&['data-rb-field','data-rb-format','data-v8'].find(a=>active.hasAttribute(a));
+  const scroll=same?track.scrollLeft:0;
+  const reopen=active?.closest?.('.rb-pop')&&attr!=='data-v8';rbClose();track.dataset.tab=studioTab;track.setAttribute('aria-labelledby','rbTab-'+studioTab);
+  track.innerHTML=html;bar._contents=html;track._sizeKey='';studioFitTools();track.scrollLeft=scroll;rbArrows();
+  if(attr&&same){
+   const el=track.querySelector('['+attr+'="'+CSS.escape(active.getAttribute(attr))+'"]');
+   const b=el?.closest('.rb-tight')?.querySelector('.rb-switch');
+   if(b&&reopen)rbPopup(b,false);
+   (el?.closest('.rb-tight:not(.rb-pop)')?b:el)?.focus({preventScroll:true});
+  }
+ }else studioFitTools();
 }
+
 const studioShelfBase=v8LibraryUI;
 v8LibraryUI=function(...args){
  const res=studioShelfBase(...args),box=$('v8LibraryBody');
@@ -5129,6 +5697,7 @@ v8InspectorUI=function(...args){
   palette.onclick=e=>{const b=e.target.closest('[data-paint]');if(b)applySwatch(b.dataset.paint);};
   row.append(palette);
  }
+ if(selected.size===1)row.insertAdjacentHTML('beforeend',rbButton('table',n.nodeTable?'Tabelle bearbeiten · '+n.nodeTable.rows.length+' × '+n.nodeTable.rows[0].length:'Tabelle einfügen','small').replace('rb-cmd rb-small','nt-panel'));
  const top=box.querySelector('.space-inspector');if(top?.after)top.after(row);else box.prepend(row);
  return res;
 };
@@ -5193,9 +5762,9 @@ render=function(){
     const type=onBoard()?cardKind(n):currentMode();
     el.dataset.stType=type;
     if(type==='org'&&peopleOrgActive()){
-     el.querySelectorAll('text tspan').forEach(t=>{if(t.getAttribute('font-weight')==='400')t.classList.add(+t.getAttribute('font-size')===13?'st-role':'st-extra');});
+     el.querySelectorAll('text tspan').forEach(t=>{if(t.hasAttribute('data-subtitle'))t.classList.add(+t.getAttribute('font-size')===13?'st-role':'st-extra');});
     }else if(type==='org'){
-     const texts=el.querySelectorAll('text');
+     const texts=el.querySelectorAll('.nt-art text, :scope > svg text, :scope > .node-scaled-artwork text');
      if(n.org?.role)texts[1]?.classList.add('st-role');
      if(n.org?.department)texts[texts.length-1]?.classList.add('st-extra');
     }
@@ -5376,25 +5945,6 @@ body.studio-dark :is(#sidebar,#v8Library,#v8Inspector,#modal:not(.studio-picker)
  body.v8-legacy-open:is(.symbol-studio,.mil-workshop) #sidebar:not(.hidden){max-width:97vw}
 }
 
-/* One row of sections, one row of commands. Keep panels attached below both. */
-body{--v8-toolbar-height:82px}
-#v8Toolbar{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:36px 44px;gap:0 12px;padding:0 12px;background:var(--bg);border-bottom:1px solid var(--line);box-shadow:0 2px 6px #273c2010;align-items:stretch}
-#studioTabs{display:flex;align-items:stretch;gap:3px;white-space:nowrap;overflow-x:auto;min-width:0;scrollbar-width:none}
-#studioTabs::-webkit-scrollbar{display:none}
-#v8Toolbar #studioTabs button{color:var(--fg);font-size:13px;font-weight:580;margin:0;padding:4px 14px;border:0;border-bottom:3px solid transparent;background:transparent;min-height:32px;border-radius:4px 4px 0 0;flex:none}
-#v8Toolbar #studioTabs button:hover,#v8Toolbar #studioTabs button[aria-pressed=true]{color:var(--fg);background:color-mix(in srgb,var(--accent) 10%,var(--bg))}
-#v8Toolbar #studioTabs button[aria-pressed=true]{border-bottom-color:var(--accent);font-weight:750}
-#v8Toolbar .v8-view-tools{grid-area:1/2;max-width:none;min-height:0;align-self:stretch;align-items:center;gap:5px;overflow:hidden}
-#v8Toolbar .v8-view-tools :is(button,select){min-height:28px;height:29px;font-size:12px;padding:3px 8px;line-height:1.2}
-#v8Toolbar .v8-mode-label{margin:0 0 0 5px}
-#v8Toolbar #v8MainTools{grid-area:2/1/3/-1;min-width:0;padding:4px 0 5px;border-top:1px solid var(--line);display:flex;gap:5px;flex-wrap:nowrap;overflow:auto;align-items:center}
-#v8MainTools button.st-start:not(:first-child){margin-left:10px;position:relative}
-#v8MainTools .st-start:not(:first-child)::before{position:absolute;background:var(--line);left:-9px;top:15%;bottom:15%;width:1px;content:""}
-#v8Toolbar #v8MainTools button{height:32px;min-height:30px;font-size:13px;border-radius:6px;padding:5px 10px}
-#v8Toolbar #v8MainTools button[data-v8=tasks]{margin-left:auto;background:color-mix(in srgb,var(--accent) 9%,var(--bg));color:var(--fg)}
-#v8Toolbar #v8MainTools button[data-v8=tasks]::before{display:none}
-#v8Toolbar #v8MainTools button[data-v8=more]{background:var(--bg);color:var(--fg)}
-#v8Toolbar #v8MainTools button[data-v8=tasks]:hover,#v8Toolbar #v8MainTools button[data-v8=more]:hover{border-color:var(--accent)}
 .st-shelf button{width:100%;margin-bottom:10px;min-height:34px;background:color-mix(in srgb,var(--accent) 8%,var(--bg));text-align:left;font-weight:640}
 .st-format{margin:7px 0 12px}
 .st-format button{font-size:12px;padding:6px 5px}
@@ -5440,41 +5990,157 @@ body{--v8-toolbar-height:82px}
 #stSource label[data-i] small{margin:0}
 #stSource #stList [hidden]{display:none!important}
 #stDestination{font-size:13px}
-@media(max-width:980px){
- #v8Toolbar #studioTabs button{padding-inline:9px}
- #v8Toolbar .v8-mode-label span{display:none}
- #v8Toolbar .v8-view-tools .st-caption{display:none}
-}
 @media(max-width:640px){
- #v8Toolbar{padding-inline:6px;column-gap:6px}
- #v8Toolbar #studioTabs button{font-size:12px;padding-inline:7px}
- #v8Toolbar .v8-view-tools{gap:3px}
- #v8Toolbar .v8-mode-label{margin:0}
- #v8Toolbar .v8-view-tools :is(button,select){padding-inline:5px}
- #v8Toolbar #v8MainTools button{font-size:12px;padding-inline:6px}
  #stPlan .st-plan-options{gap:7px}
  #stPlan .st-plan-options label{flex:1 1 124px}
  #stPlan .st-plan-options select{min-width:0}
  #stPlan .st-compare label:last-child{margin-left:0}
 }
-@media(max-width:520px){
- body{--v8-toolbar-height:108px}
- #v8Toolbar{grid-template-columns:1fr;grid-template-rows:32px 40px 32px}
- #v8Toolbar #studioTabs{justify-content:space-between}
- #v8Toolbar #studioTabs button{padding-inline:4px;font-size:11.5px}
- #v8Toolbar .v8-view-tools{grid-area:3/1;justify-content:space-between}
- #v8Toolbar .v8-view-tools :is(button,select){font-size:11px}
- #v8Toolbar .v8-view-tools .st-caption{display:inline}
-}
-@media(max-height:520px) and (min-width:521px){
- #v8Toolbar{grid-template-rows:31px 37px}
- body{--v8-toolbar-height:70px}
- #v8Toolbar #v8MainTools{padding-block:1px}
-}
 .st-paints{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
 #v8Inspector .st-paints button{flex:1;display:grid;place-items:center;min-height:28px;max-width:42px;padding:3px;border:1px solid transparent;background:transparent}
 #v8Inspector .st-paints button:hover,#v8Inspector .st-paints button[aria-pressed=true]{border-color:var(--fg)}
 .st-paints i{width:100%;height:19px;border-radius:4px;box-shadow:inset 0 0 0 1px #0001}
+
+
+/* Ribbon */
+body{--rb-tabs:34px;--rb-tools:100px;--v8-toolbar-height:calc(var(--rb-tabs) + var(--rb-tools) + 1px)}
+body.rb-folded{--rb-tools:0px}
+body:not(.home-screen){--head-height:46px;--tab-height:34px}
+body:not(.home-screen) .app-head{padding-inline:10px}
+body:not(.home-screen) .app-head :is(button,select){min-height:30px;height:32px;font-size:13px;border-radius:6px;padding-block:4px}
+body:not(.home-screen) .tabs-bar>button{height:29px;font-size:17px}
+body:not(.home-screen) #diagramTabs button{padding-block:3px;min-height:27px;font-size:13px}
+#v8Toolbar{--rb-ink:#387c5b;--rb-paper:color-mix(in srgb,var(--bg) 46%,white);--rb-band:color-mix(in srgb,var(--accent) 8%,var(--rb-paper));--rb-rule:color-mix(in srgb,var(--fg) 20%,var(--rb-paper));--rb-over:color-mix(in srgb,var(--accent) 11%,var(--rb-paper));--rb-on:color-mix(in srgb,var(--accent) 19%,var(--rb-paper));display:grid;grid-template-columns:minmax(0,1fr) auto auto;grid-template-rows:var(--rb-tabs) var(--rb-tools);align-items:stretch;gap:0;padding:0;overflow:visible;background:var(--rb-band);border-bottom:1px solid var(--rb-rule);box-shadow:0 2px 6px #2432220b;z-index:2}
+body.studio-dark #v8Toolbar{--rb-paper:var(--bg);--rb-ink:#93bfab}
+#v8Toolbar .rb-icon{height:18px;width:18px;flex-shrink:0;display:block;pointer-events:none}
+#studioTabs,#rbQuick,#v8Toolbar .v8-view-tools{display:flex;align-items:center;gap:2px;white-space:nowrap;overflow:visible;min-height:0;max-width:none}
+#studioTabs{grid-area:1/1;align-items:stretch;padding:0 7px;gap:0}
+#v8Toolbar #studioTabs button{display:inline-flex;align-items:center;position:relative;font-size:13px;font-weight:470;color:var(--fg);background:transparent;border:0;border-radius:0;padding:0 13px;min-height:0}
+#v8Toolbar #studioTabs button[aria-selected=true]{font-weight:690}
+#studioTabs button[aria-selected=true]::after{content:'';position:absolute;inset:auto 10px 1px;height:3px;border-radius:3px;background:var(--accent)}
+#v8Toolbar #studioTabs button:hover,#v8Toolbar .v8-view-tools button:hover,#v8Toolbar #rbQuick button:hover{background:var(--rb-on);color:var(--fg)}
+#v8Toolbar #v8MainTools{display:contents}
+#rbQuick{grid-area:1/2}
+#v8Toolbar .v8-view-tools{grid-area:1/3;justify-content:flex-end;gap:3px;padding:0 6px}
+#v8Toolbar .v8-mode-label{margin:0 3px}
+#v8Toolbar .v8-mode-label span,#rbTabSelect{display:none}
+#v8Toolbar .v8-view-tools button,#v8Toolbar #rbQuick button.rb-quick,#v8Toolbar .v8-view-tools select,#v8Toolbar #rbTabSelect{min-height:0;box-shadow:none;background:transparent;color:var(--fg);font-size:12px;font-weight:510;padding:2px 8px;height:27px;margin:0;border:1px solid transparent;border-radius:4px;line-height:1.2;align-items:center;gap:5px}
+#v8Toolbar .v8-view-tools button{display:inline-flex}
+#v8Toolbar .v8-view-tools button[aria-expanded=true]:not(#rbFold),#v8Toolbar #rbQuick button.rb-quick:hover{background:var(--rb-on);color:var(--fg)}
+#v8Toolbar #rbQuick button[data-v8=tasks]{font-weight:650}
+#v8Toolbar #rbQuick button[data-v8=more],#v8Toolbar .v8-view-tools select,#v8Toolbar #rbTabSelect{background:var(--rb-paper);border-color:var(--rb-rule)}
+#v8Toolbar #rbFold{padding-inline:5px}
+#rbRail{grid-area:2/1/3/-1;min-width:0;display:flex;background:var(--rb-paper);border-top:1px solid var(--line);align-items:stretch;padding:0 6px}
+.rb-folded #rbRail{display:none}
+#rbTrack{display:flex;flex:1;align-items:stretch;min-width:0;overflow:auto hidden;scrollbar-width:none;overscroll-behavior-x:contain}
+#rbTrack::-webkit-scrollbar{display:none}
+#v8Toolbar #rbRail .rb-scroll-btn{display:none;background:var(--rb-paper);border:0;align-items:center;justify-content:center;min-width:22px;padding:1px;color:var(--fg)}
+#v8Toolbar #rbRail.rb-scroll .rb-scroll-btn{display:flex}
+#v8Toolbar #rbRail .rb-scroll-btn:hover{background:var(--rb-over)}
+.rb-group{position:relative;display:flex;flex:none;flex-direction:column;align-items:stretch;padding:4px clamp(6px,.65vw,14px) 2px;min-width:0}
+.rb-group+.rb-group::before{content:'';position:absolute;inset:5px auto 5px 0;width:1px;background:var(--rb-rule)}
+.rb-caption{text-align:center;font-size:11.5px;line-height:17px;font-weight:435;color:color-mix(in srgb,var(--fg) 82%,var(--rb-paper));white-space:nowrap}
+.rb-body,.rb-stack,.rb-type,.rb-type>div{display:flex;align-items:center;justify-content:center;gap:3px}
+.rb-body{flex:1;min-height:0}
+.rb-stack,.rb-type{flex-direction:column;align-items:stretch;gap:0}
+#v8Toolbar #rbRail button,#v8Toolbar #rbRail .rb-ink{display:flex;align-items:center;justify-content:center;margin:0;background:transparent;color:var(--fg);border:1px solid transparent;border-radius:4px;padding:0 5px;min-width:0;min-height:0;box-shadow:none;line-height:1.18;font-weight:450;font-size:12.5px}
+#v8Toolbar #rbRail button.rb-large,#v8Toolbar #rbRail button.rb-switch{height:100%;flex-direction:column;gap:5px;min-width:55px;max-width:none;padding:6px 6px 2px;justify-content:flex-start;text-align:center}
+#v8Toolbar #rbRail button.rb-large>.rb-icon,#v8Toolbar #rbRail .rb-switch .rb-icon:first-child{width:29px;height:29px;stroke-width:1.3}
+#v8Toolbar #rbRail button.rb-small{height:25px;justify-content:flex-start;gap:6px}
+#v8Toolbar #rbRail button.rb-mini,#v8Toolbar #rbRail .rb-ink{width:28px;height:29px;padding:1px;flex:none;font-size:14px}
+#v8Toolbar #rbRail button.rb-mini sup{font-size:10px;margin-top:-7px}
+#v8Toolbar #rbRail button:disabled,#v8Toolbar #rbRail :is(.rb-ink:has(:disabled),input:disabled,select:disabled){opacity:.42;cursor:default;filter:grayscale(.8)}
+#v8Toolbar #rbRail button:not(:disabled):hover,#v8Toolbar #rbRail .rb-ink:has(:enabled):hover{background:var(--rb-over);border-color:var(--rb-rule);color:var(--fg)}
+#v8Toolbar #rbRail button:is([aria-pressed=true],[aria-expanded=true]){background:var(--rb-on);border-color:color-mix(in srgb,var(--accent) 50%,transparent)}
+#v8Toolbar #rbRail button[aria-pressed=mixed]{background:linear-gradient(135deg,var(--rb-on) 50%,transparent 50%)}
+#v8Toolbar #rbRail :is(button,input,select):focus-visible,#v8Toolbar #rbRail .rb-ink:focus-within{outline:2px solid var(--accent);outline-offset:-2px}
+#v8Toolbar #rbRail .rb-switch,.rb-tight:not(.rb-pop) .rb-body,.rb-tight .rb-caption{display:none}
+#v8Toolbar #rbRail .rb-tight .rb-switch{display:flex;justify-content:center;gap:4px;font-size:12px;min-width:46px;padding-inline:3px}
+#v8Toolbar #rbRail .rb-tight .rb-switch span{max-width:124px;white-space:normal;overflow-wrap:normal;hyphens:none}
+#v8Toolbar #rbRail .rb-tight .rb-switch .rb-icon:last-child{width:13px;height:13px}
+.rb-tight.rb-pop .rb-body{display:flex;position:fixed;inset:auto;margin:0;color:var(--fg);width:max-content;height:auto;z-index:12;min-height:96px;max-height:70vh;max-width:calc(100vw - 12px);overflow:auto;background:var(--rb-paper);padding:9px;justify-content:flex-start;border-radius:7px;box-shadow:0 6px 24px #1721132b;border:1px solid var(--rb-rule)}
+.rb-tight.rb-pop .rb-body .rb-large{flex:none}
+.rb-type{gap:4px}
+.rb-type>div{gap:2px;justify-content:space-between}
+#v8Toolbar #rbRail .rb-type :is(select,input[type=number]){margin:0;height:27px;min-height:0;padding:1px 5px;border:1px solid var(--rb-rule);border-radius:3px;box-shadow:none;font-size:13px;background:var(--rb-paper);color:var(--fg);width:113px}
+#v8Toolbar #rbRail .rb-type input[type=number]{width:49px}
+.rb-bold{font-weight:780}.rb-italic{font-style:italic}.rb-underline{text-decoration:underline}.rb-strike{text-decoration:line-through}
+.rb-break{height:19px;width:1px;background:var(--rb-rule);margin-inline:2px}
+.rb-ink{position:relative;flex-direction:column}
+.rb-ink input{opacity:0;position:absolute;inset:0;cursor:pointer;width:100%;height:100%;padding:0;margin:0}
+.rb-ink i{width:19px;height:4px;box-shadow:inset 0 0 0 1px #0001}
+.rb-matrix,.rb-swatches{display:grid;grid-template-columns:repeat(4,1fr);padding:1px;border:1px solid var(--rb-rule);border-radius:4px}
+.rb-matrix.rb-six{grid-template-columns:repeat(3,1fr)}.rb-matrix.rb-pair{grid-template-columns:repeat(2,1fr)}
+.rb-swatches{grid-template-columns:repeat(6,1fr);border:0}
+#v8Toolbar #rbRail .rb-swatches button{padding:3px}
+.rb-swatches i{width:19px;height:19px;border-radius:3px;box-shadow:inset 0 0 0 1px #0002}
+#v8Toolbar #rbRail button.rb-theme{flex-direction:column;gap:4px;padding:3px;font-size:12px}
+.rb-theme span{font-size:18px;width:64px;border:1px solid var(--rb-rule);border-radius:3px;line-height:29px}
+.rb-theme i{display:flex;padding:2px 5px 4px;gap:2px}.rb-theme b{height:6px;flex:1}
+.rb-painting #canvas .node{cursor:copy}
+#v8Toolbar .v8-view-tools button[data-v8][aria-expanded=true]{color:var(--fg)!important}
+#v8Toolbar #rbRail .rb-body[popover]:not(:popover-open){display:none}
+#v8Toolbar #rbRail .rb-body[popover]{font:inherit}
+@media(min-width:1121px) and (max-width:1200px){#v8Toolbar #studioTabs button{padding-inline:9px}}
+@media(max-width:1120px){
+ #v8Toolbar .v8-view-tools .st-caption{display:none}
+ #v8Toolbar #studioTabs button{padding:0 10px}
+ #v8Toolbar #rbRail button{font-size:12px}
+}
+@media(max-width:880px){
+ #v8Toolbar #rbQuick .rb-text{display:none}
+ #v8Toolbar #studioTabs button{font-size:12px;padding:0 8px}
+ #v8Toolbar .v8-view-tools button,#v8Toolbar #rbQuick button.rb-quick{padding-inline:5px}
+}
+@media(max-width:750px){
+ #v8Toolbar #studioTabs{display:none}
+ #v8Toolbar #rbTabSelect{display:block;grid-area:1/1;align-self:center;justify-self:start;max-width:calc(100% - 6px);width:126px;margin-left:5px;font-weight:650}
+ #v8Toolbar #rbQuick .rb-text{display:inline}
+ #v8Toolbar .v8-view-tools{padding-inline:3px}
+ #rbRail{padding:0}
+}
+@media(max-width:480px){
+ #v8Toolbar #rbQuick .rb-text{display:none}
+ #v8Toolbar #rbQuick button.rb-quick,#v8Toolbar .v8-view-tools button,#v8Toolbar #rbFold{padding:2px 4px}
+ #v8Toolbar .v8-view-tools{gap:0}
+ #v8Toolbar .v8-view-tools select{padding:2px;font-size:11px;width:63px}
+ #v8Toolbar #rbTabSelect{font-size:12px;padding-inline:3px}
+ body:not(.home-screen) .app-head{padding-inline:5px}
+}
+@media(max-height:570px){
+ body:not(.rb-folded){--rb-tools:81px}
+ .rb-caption{display:none}
+}
+
+#modal:has(#ntEdit){width:min(900px,96vw);max-width:96vw;max-height:94dvh}
+#ntEdit .nt-target{color:var(--muted);overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin:0 0 12px}
+#ntEdit .nt-tools,#ntEdit .nt-tools div,#ntEdit .nt-tools label{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0}
+#ntEdit .nt-tools{justify-content:space-between;margin:9px 0}
+#ntEdit .nt-tools label{font-size:13px;font-weight:550}
+#ntEdit .nt-tools input{margin:0;width:17px;height:17px;accent-color:var(--accent)}
+#ntEdit .nt-tools button{padding:7px 10px;font-size:13px}
+#ntEdit [data-nt=remove]{color:var(--danger,#a52121)}
+#ntScroll{max-height:46dvh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--line);border-radius:6px}
+#ntScroll table{border-spacing:0;border-collapse:separate;width:100%;table-layout:fixed;margin:0;font:13px system-ui}
+#ntScroll td,#ntScroll th{padding:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+#ntScroll th{font-weight:550;text-align:center;padding:5px;font-size:12px;background:color-mix(in srgb,var(--accent) 10%,var(--bg));position:sticky;top:0;z-index:2}
+#ntScroll th:first-child{width:37px;left:0;z-index:1}
+#ntScroll thead th:first-child{z-index:3}
+#ntScroll td textarea{display:block;width:100%;font:14px/19px system-ui;min-height:36px;margin:0;resize:vertical;max-height:170px;border:0;border-radius:0;background:transparent;color:var(--fg);padding:8px;outline:none;box-shadow:none}
+#ntScroll.nt-head tr:first-child td textarea{font-weight:650;background:color-mix(in srgb,var(--accent) 12%,transparent)}
+#ntScroll td.nt-active{outline:2px solid var(--accent);outline-offset:-2px}
+#ntSize,.nt-tip{font-size:12px;line-height:1.55;color:var(--muted)}
+#canvas .node.nt-card{background:var(--bg);border-radius:6px;box-shadow:0 0 0 1px var(--line)}
+.nt-art{position:absolute;box-sizing:border-box}
+#canvas .nt-grid{position:absolute;bottom:0;left:0;width:100%;cursor:cell;line-height:normal;font:12px Arial;text-align:center;pointer-events:auto}
+#canvas .nt-grid svg{display:block;overflow:visible;pointer-events:auto}
+#canvas .nt-grid svg text{pointer-events:none}
+#canvas .nt-grid span{display:none}
+#canvas[data-detail="0"] .nt-grid svg{visibility:hidden}
+#canvas[data-detail="0"] .nt-grid span{display:grid;place-items:center;position:absolute;inset:0;background:var(--bg);font:bold 20px Arial;color:var(--fg);border:1px solid var(--line)}
+#canvas[data-detail="1"] .nt-grid svg g:not(:first-child) text{opacity:.72}
+#v8Inspector .nt-panel{width:100%;margin-bottom:8px;text-align:left;display:flex;gap:7px;align-items:center}
+.nt-panel svg{width:17px;height:17px;--rb-ink:var(--accent)}
 
 `;document.head.append(studioStyle);
 
